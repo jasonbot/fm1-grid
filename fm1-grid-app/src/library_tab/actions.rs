@@ -320,9 +320,14 @@ impl GridApp {
     }
     /// One firmware row: name + pills over byline + description, then the actions.
     pub(super) fn library_item(&mut self, firmware: &Firmware, cx: &mut Context<Self>) -> AnyElement {
-        let (ink, dim, border) = {
+        let (ink, dim, border, warning) = {
             let theme = cx.theme();
-            (theme.foreground, theme.muted_foreground, theme.border)
+            (
+                theme.foreground,
+                theme.muted_foreground,
+                theme.border,
+                theme.warning,
+            )
         };
         let firmware = firmware.clone();
         let name = firmware.name.clone();
@@ -366,6 +371,20 @@ impl GridApp {
         };
         let palette = tag_palette(base);
         let mut pills = h_flex().gap_1().flex_nowrap().min_w_0().overflow_hidden();
+        // The upgrade marker leads the pill row so a long tag list can't clip it.
+        if firmware.upgradable {
+            pills = pills.child(
+                div()
+                    .flex_none()
+                    .rounded_full()
+                    .px(px(6.0))
+                    .py(px(1.0))
+                    .text_size(px(9.0))
+                    .bg(warning.opacity(0.16))
+                    .text_color(warning)
+                    .child("↑ upgrade"),
+            );
+        }
         for tag in tags {
             let color = palette[tag_index(&tag)];
             let id_tag = tag.clone();
@@ -527,12 +546,15 @@ impl GridApp {
             );
         }
         // Hub offers download; a stored hub blob that's gone (or a web page saved by
-        // the page-link bug) offers the download again.
-        let downloadable = match &firmware.source {
-            FirmwareSource::Hub { blob: None, .. } => true,
-            FirmwareSource::Hub { .. } => firmware.status == Status::Missing,
-            _ => false,
-        };
+        // the page-link bug) offers the download again. An upgradable entry takes the
+        // newer hub package under its own name, so its button reads as an upgrade.
+        let upgradable = firmware.upgradable;
+        let downloadable = upgradable
+            || match &firmware.source {
+                FirmwareSource::Hub { blob: None, .. } => true,
+                FirmwareSource::Hub { .. } => firmware.status == Status::Missing,
+                _ => false,
+            };
         if downloadable {
             if downloading {
                 buttons.push(
@@ -550,12 +572,20 @@ impl GridApp {
                 let row = firmware.clone();
                 buttons.push(
                     Button::new(format!("lib-download-{name}"))
-                        .label("Download")
-                        .icon(Icon::new(Lucide::Download))
+                        .label(if upgradable { "Upgrade" } else { "Download" })
+                        .icon(Icon::new(if upgradable {
+                            Lucide::RefreshCw
+                        } else {
+                            Lucide::Download
+                        }))
                         .small()
                         .ghost()
                         .rounded_none()
-                        .tooltip("Download from the FM-1 Firmware Hub into the library")
+                        .tooltip(if upgradable {
+                            "Download the newer FM-1 Firmware Hub version; it replaces this entry"
+                        } else {
+                            "Download from the FM-1 Firmware Hub into the library"
+                        })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.library.start_download(&row);
                             // On completion the row lands in Installed; scroll to it.

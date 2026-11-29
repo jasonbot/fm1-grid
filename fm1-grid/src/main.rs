@@ -23,6 +23,9 @@ icon_assets!(
     [Pin, Monitor, Keyboard, KeyboardMusic, Library, Download, Trash, Zap, FilePlus, Save, X, Usb, Waypoints, Power, LifeBuoy, Palette, SunMoon, ListFilter, Settings, Info, FileText, Github, Globe]
 );
 
+#[cfg(target_os = "macos")]
+mod window_jiggle;
+
 actions!(fm1_grid, [Quit]);
 
 /// The app's asset source: the selected extra icons first (native `ComponentAssets`
@@ -58,9 +61,10 @@ fn main() {
         cx.set_menus([Menu::new(APP_TITLE)
             .items([MenuItem::action(format!("Quit {APP_TITLE}"), Quit)])]);
         cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+        #[cfg(not(target_os = "macos"))]
         cx.on_action(|_: &Quit, cx| cx.quit());
         let bounds = Bounds::centered(None, size(px(1152.0), px(740.0)), cx);
-        let (_, app) = open_window(
+        let (window_handle, app) = open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 // Grid at 0.5x plus the sidebar's floor across; title bar, tabs,
@@ -75,9 +79,18 @@ fn main() {
                 ..TitleBar::window_options()
             },
             cx,
-            move |window, cx| cx.new(|cx| GridApp::new(window, cx)),
+            move |window, cx| {
+                #[cfg(target_os = "macos")]
+                window_jiggle::play(window, window_jiggle::Direction::In);
+                cx.new(|cx| GridApp::new(window, cx))
+            },
         )
         .expect("failed to open window");
+
+        #[cfg(not(target_os = "macos"))]
+        let _ = window_handle; // only the macOS jiggle needs the handle
+        #[cfg(target_os = "macos")]
+        window_jiggle::install(cx, window_handle.into());
 
         // Quit when the last window closes; gpui-kit leaves close policy to the app.
         cx.on_window_closed(|cx, _| {

@@ -8,6 +8,9 @@
 //! AppKit pins that backing layer's `anchorPoint` to (0, 0), so every keyframe
 //! composes `translate(center) * scale * translate(-center)`; that keeps the
 //! squash centred on the window instead of growing from its top-left corner.
+//! Each keyframe is also fitted inside the window (its larger axis shrunk to
+//! 100%), so the squash keeps the rectangle's aspect ratio without clipping the
+//! window content.
 //!
 //! The module is self-contained: delete it and the three `#[cfg(target_os =
 //! "macos")]` call sites in `main.rs` to remove the effect.
@@ -39,6 +42,15 @@ const KEYFRAMES: [(f64, f64); 5] = [
     (1.05, 0.95),
     (1.00, 1.00),
 ];
+
+/// Fit a keyframe rectangle inside the window without changing its aspect ratio:
+/// the larger axis becomes 100%, the other keeps its proportion. A keyframe that
+/// already fits is left alone. `(1.5, 0.5)` becomes `(1.0, 1/3)`, so the widest
+/// squash fills the width instead of spilling past the window edges.
+fn fit_inside(width: f64, height: f64) -> (f64, f64) {
+    let shrink = width.max(height).max(1.0);
+    (width / shrink, height / shrink)
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Direction {
@@ -75,11 +87,14 @@ pub(crate) fn play(window: &Window, direction: Direction) {
 
     let values: Vec<Retained<NSValue>> = keyframes
         .iter()
-        .map(|&(sx, sy)| unsafe {
-            let transform = CATransform3D::new_translation(center_x, center_y, 0.0)
-                .scale(sx, sy, 1.0)
-                .translate(-center_x, -center_y, 0.0);
-            NSValue::valueWithCATransform3D(transform)
+        .map(|&(sx, sy)| {
+            let (sx, sy) = fit_inside(sx, sy);
+            unsafe {
+                let transform = CATransform3D::new_translation(center_x, center_y, 0.0)
+                    .scale(sx, sy, 1.0)
+                    .translate(-center_x, -center_y, 0.0);
+                NSValue::valueWithCATransform3D(transform)
+            }
         })
         .collect();
     let values = NSArray::from_retained_slice(&values);

@@ -157,7 +157,8 @@ The listings live in `fm1-firmware/src/sources/`:
 - `hub.rs` — the Firmware Hub catalog, the primary feed.
 - `mutant.rs` — a catalog in the Hub's format.
 - `editor.rs`, `reverbose.rs` — scraped hand-maintained pages.
-- `shrub.rs`, `jakehandy.rs` — one hosted package each.
+- `shrub.rs` — SHRUB's hosted FM-1 package plus one per SMK-37 model (Elite, Pro);
+  `jakehandy.rs` — h1's one hosted package.
 
 When a site changes, update its URL constant, parser and offline parser test.
 `download_heuristics.rs` handles links that point at a page rather than a direct

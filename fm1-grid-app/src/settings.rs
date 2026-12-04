@@ -231,7 +231,7 @@ impl GridApp {
         let shrub_item = source_item(
             "shrub.audio",
             "https://shrub.audio/",
-            "SHRUB by Xfer Records; a single hosted FM-1 firmware.",
+            "SHRUB by Xfer Records; hosted FM-1 and SMK-37 builds.",
             |feeds| feeds.shrub,
             |feeds, on| feeds.shrub = on,
             true,

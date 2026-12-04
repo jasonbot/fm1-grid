@@ -55,7 +55,7 @@ RUN dpkg --add-architecture arm64 \
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal \
-        --default-toolchain 1.99.1 --target aarch64-unknown-linux-gnu \
+        --default-toolchain 1.100.1 --target aarch64-unknown-linux-gnu \
     && chmod -R a+rwX /opt/cargo /opt/rustup
 DOCKER
 

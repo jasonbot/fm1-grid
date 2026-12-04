@@ -10,7 +10,7 @@ midir = "0.11.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 directories = "6"
-fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "736aded65c8e2e9d652cf595fca248734483a877" }
+fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "815d8da56773d2e599f76a5e82a514b220e6c56a" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Only to install a silent alsa-lib error handler; midir already links ALSA.

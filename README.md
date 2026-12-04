@@ -203,7 +203,7 @@ card's `GET /catalog` SHA-256 check first) to a connected Cardputer.
 
 ## Build
 
-- Needs Rust 1.91 or newer.
+- Needs Rust 1.100 or newer.
 - Linux also needs ALSA headers and the usual X11/Wayland dev packages for gpui.
 - macOS needs the Xcode command-line tools. Download-mode recovery needs sudo.
 - The recovery build downloads m-bootloader v3.0 and its loader from the upstream release, verifies their SHA-256, and keeps them gitignored.

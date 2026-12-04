@@ -9,7 +9,7 @@ license = "MIT"
 fm1-performer = { path = "../fm1-performer" }
 fm1-recovery = { path = "../fm1-recovery" }
 fm1-cardputer = { path = "../fm1-cardputer" }
-gpui-kit = "0.11.0"
+gpui-kit = "0.12.0"
 image = "0.25"
 rfd = "0.17.2"
 cpal = "0.18.2"
@@ -17,7 +17,7 @@ hqx = "0.1.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 flate2 = "1"
-fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "736aded65c8e2e9d652cf595fca248734483a877" }
+fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "815d8da56773d2e599f76a5e82a514b220e6c56a" }
 
 [build-dependencies]
 flate2 = "1"
@@ -27,7 +27,7 @@ toml = "0.8"
 ureq = "3"
 
 [dev-dependencies]
-gpui-kit = { version = "0.11.0", features = ["test-support"] }
+gpui-kit = { version = "0.12.0", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 ureq = "3"

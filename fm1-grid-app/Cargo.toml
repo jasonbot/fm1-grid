@@ -17,7 +17,7 @@ hqx = "0.1.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 flate2 = "1"
-fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "815d8da56773d2e599f76a5e82a514b220e6c56a" }
+fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "badaa012777a7d395c7af4a254abedffe622556c" }
 
 [build-dependencies]
 flate2 = "1"

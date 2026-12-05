@@ -12,8 +12,8 @@ fm1-hardware = { path = "../fm1-hardware" }
 # Optional per-emulator core pinning on Linux
 libc = "0.2"
 # The FM-1 CPU/SoC from the fm1-emu project.
-fm1-core = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "815d8da56773d2e599f76a5e82a514b220e6c56a" }
-fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "815d8da56773d2e599f76a5e82a514b220e6c56a" }
+fm1-core = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "badaa012777a7d395c7af4a254abedffe622556c" }
+fm1-soc = { git = "https://github.com/joakimeriksson/fm1-emu.git", rev = "badaa012777a7d395c7af4a254abedffe622556c" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

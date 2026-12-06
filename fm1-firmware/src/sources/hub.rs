@@ -81,6 +81,13 @@ fn parse_catalog(json: &str) -> Result<Vec<Firmware>, String> {
     parse_catalog_with(json, "source:hub")
 }
 
+/// Whether a catalog's `devices` slug names an SMK-37 family member. mutant.cloud
+/// writes "smk37"; the Hub writes "m-vave-smk-37-elite" and the like.
+fn is_smk_device_slug(slug: &str) -> bool {
+    let slug = slug.to_ascii_lowercase();
+    slug.contains("smk") || slug.contains("mke") || slug.contains("starry")
+}
+
 /// [`parse_catalog`] for a mirror that publishes the same format: `origin` is the
 /// `source:` tag its entries carry, so a newer mirror version can take over a row.
 pub(crate) fn parse_catalog_with(json: &str, origin: &str) -> Result<Vec<Firmware>, String> {
@@ -124,12 +131,15 @@ pub(crate) fn parse_catalog_with(json: &str, origin: &str) -> Result<Vec<Firmwar
                 version: entry.version,
                 description: entry.description,
                 tags,
-                device: if entry
-                    .devices
-                    .iter()
-                    .any(|d| d.eq_ignore_ascii_case("smk37"))
-                {
-                    FirmwareDevice::Smk37
+                // The package's `product` names its board; the catalogs' `devices`
+                // list is a fallback for the rare entry without one (its slugs vary:
+                // "smk37" on mutant.cloud, "m-vave-smk-37-elite" on the Hub).
+                device: if entry.device.trim().is_empty() {
+                    if entry.devices.iter().any(|d| is_smk_device_slug(d)) {
+                        FirmwareDevice::Smk37
+                    } else {
+                        FirmwareDevice::Fm1
+                    }
                 } else {
                     parse_device(&entry.device)
                 },

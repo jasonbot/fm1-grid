@@ -50,10 +50,30 @@ mod tests {
             }
             _ => panic!("hub source expected"),
         }
-        // The explicit device list beats the product string; the product names the
-        // model, which becomes a tag and a name suffix so the model rows stay apart.
+        // The package's `product` names its board (MKE-P37 is an SMK-37 model); the
+        // product also names the model, which becomes a tag and a name suffix so the
+        // model rows stay apart. The `devices` list is only a fallback.
         assert_eq!(listing[1].device, FirmwareDevice::Smk37);
         assert_eq!(listing[1].name, "SMK Mod — MKE-P37");
         assert_eq!(listing[1].tags, vec!["other", "MKE-P37", "source:mutant"]);
+    }
+
+    /// A product naming a model `parse_device` did not know (the Donner Starrykey)
+    /// is still SMK-37, and an entry with no product falls back to `devices`.
+    #[test]
+    fn the_product_names_the_board_and_devices_only_falls_back() {
+        let json = r#"{"firmwares": [
+            {"name": "Starry", "version": "1", "kind": "groove", "product": "STARRYKEY37 PLAY_727",
+             "pkg": "https://example.test/starry.fwsc", "devices": []},
+            {"name": "No Product", "version": "1", "kind": "groove", "product": "",
+             "pkg": "https://example.test/np.fwsc", "devices": ["m-vave-smk-37-elite"]},
+            {"name": "Dual", "version": "1", "kind": "groove", "product": "FM-1_3030",
+             "pkg": "https://example.test/dual.fwsc", "devices": ["m-vave-fm-1", "m-vave-smk-37-elite"]}
+        ]}"#;
+        let listing = hub::parse_catalog_with(json, "source:hub").unwrap();
+        assert_eq!(listing[0].device, FirmwareDevice::Smk37, "the Starrykey runs the Pro build");
+        assert_eq!(listing[0].tags, vec!["groove", "SMK-37 Pro", "source:hub"]);
+        assert_eq!(listing[1].device, FirmwareDevice::Smk37, "no product: devices decide");
+        assert_eq!(listing[2].device, FirmwareDevice::Fm1, "an FM-1 package stays FM-1");
     }
 }

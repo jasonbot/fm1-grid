@@ -121,6 +121,13 @@ fn parse_page(html: &str, device: FirmwareDevice) -> Result<Vec<Firmware>, Strin
             tags.push("mod".to_string());
         }
         tags.extend(super::chip_tags(&description));
+        // The card's own hardware badge beats the page's family: Reverbose lists
+        // some FM-1 cards on the SMK-37 page, and the badge is what keeps them off
+        // the SMK-37 shelf (and their download the FM-1 package, not an SMK build).
+        let (card_device, variant) = card_device(chunk, device);
+        if let Some(variant) = variant {
+            tags.push(variant.to_string());
+        }
         tags.push("source:reverbose".to_string());
 
         entries.push(Firmware {
@@ -129,7 +136,7 @@ fn parse_page(html: &str, device: FirmwareDevice) -> Result<Vec<Firmware>, Strin
             version,
             description,
             tags,
-            device,
+            device: card_device,
             website: None,
             source_url: None,
             upgradable: false,
@@ -144,6 +151,35 @@ fn parse_page(html: &str, device: FirmwareDevice) -> Result<Vec<Firmware>, Strin
         return Err("no firmware cards found on the reverbose page".to_string());
     }
     Ok(entries)
+}
+
+/// The card's hardware badge, `<a class="… hover:text-accent…" href="/h/m-vave/…"
+/// …>Text</a>`: the board the package runs on. `page` is the fallback for a card
+/// without one.
+fn card_device(chunk: &str, page: FirmwareDevice) -> (FirmwareDevice, Option<&'static str>) {
+    const CLASS: &str = "hover:text-accent";
+    const HREF: &str = "href=\"/h/m-vave/";
+    let Some(at) = chunk.find(CLASS) else {
+        return (page, None);
+    };
+    // The class may carry an extra token (`… hover:text-accent active"`), so the
+    // href is looked up just after the class rather than in one fixed marker.
+    let window = &chunk[at..(at + 300).min(chunk.len())];
+    let Some(href) = window.find(HREF) else {
+        return (page, None);
+    };
+    let slug = window[href + HREF.len()..].split('"').next().unwrap_or("");
+    if slug.starts_with("fm-1") {
+        (FirmwareDevice::Fm1, None)
+    } else if slug.starts_with("smk-37/elite") {
+        (FirmwareDevice::Smk37, Some("SMK-37 Elite"))
+    } else if slug.starts_with("smk-37/mke") {
+        (FirmwareDevice::Smk37, Some("MKE-P37"))
+    } else if slug.starts_with("smk-37") {
+        (FirmwareDevice::Smk37, Some("SMK-37 Pro"))
+    } else {
+        (page, None)
+    }
 }
 
 /// Whether the card is a computer-side tool. The kind badge is the card's first
@@ -284,8 +320,34 @@ mod tests {
         }
         assert!(parse_page("<p>nothing here</p>", FirmwareDevice::Fm1).is_err());
 
-        // The SMK-37 page uses the same markup; its device comes from the caller.
+        // The card's own badge wins over the page's family: an FM-1 card stays FM-1
+        // even on the SMK-37 page (Reverbose lists some FM-1 cards there).
         let entries = parse_page(&html, FirmwareDevice::Smk37).unwrap();
+        assert_eq!(entries[0].device, FirmwareDevice::Fm1);
+    }
+
+    /// The badge names the board per card, so an SMK-37 build keeps its device and
+    /// model tag wherever it is listed (and an FM-1 card never becomes SMK-37).
+    #[test]
+    fn the_card_badge_names_its_board() {
+        let pro = CARD.replace(
+            "href=\"/h/m-vave/fm-1\" data-status=\"active\">FM-1</a>",
+            "href=\"/h/m-vave/smk-37/pro\">SMK-37 Pro</a>",
+        );
+        assert_ne!(pro, CARD, "the badge replacement must match");
+        let html = format!("<html><body>{pro}</body></html>");
+        let entries = parse_page(&html, FirmwareDevice::Fm1).unwrap();
+        assert_eq!(entries[0].device, FirmwareDevice::Smk37);
+        assert_eq!(entries[0].variant(), Some("SMK-37 Pro"));
+
+        // A card with no badge falls back to the page's family.
+        let bare = CARD.replace(
+            "<a class=\"relative z-10 truncate font-medium text-text-2 hover:text-accent active\" href=\"/h/m-vave/fm-1\" data-status=\"active\">FM-1</a>",
+            "",
+        );
+        assert_ne!(bare, CARD);
+        let entries = parse_page(&format!("<html><body>{bare}</body></html>"), FirmwareDevice::Smk37)
+            .unwrap();
         assert_eq!(entries[0].device, FirmwareDevice::Smk37);
     }
 
@@ -358,3 +420,4 @@ mod tests {
         assert_eq!(package_link("<p>no links</p>"), None);
     }
 }
+

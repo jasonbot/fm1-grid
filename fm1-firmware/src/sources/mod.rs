@@ -67,10 +67,12 @@ pub(crate) fn chip_tags(text: &str) -> Vec<String> {
     }
 }
 
-/// The device strings listings use ("fm-1", "smk37-pro"); unknown/empty falls back
-/// to Fm1.
+/// The device family a catalog's `product` string names. The same prefixes the
+/// hardware identities use (`fm1_soc::Board::of_identity`): `MKE-P37` and the Donner
+/// Starrykey count as SMK-37, so a product naming one is not filed as an FM-1.
 pub(crate) fn parse_device(product: &str) -> FirmwareDevice {
-    if product.to_ascii_uppercase().starts_with("SMK") {
+    let product = product.to_ascii_uppercase();
+    if ["SMK", "MKE", "STARRYKEY"].iter().any(|p| product.starts_with(p)) {
         FirmwareDevice::Smk37
     } else {
         FirmwareDevice::Fm1
@@ -78,14 +80,15 @@ pub(crate) fn parse_device(product: &str) -> FirmwareDevice {
 }
 
 /// The SMK-37 model a catalog's `product` names, as a display tag: "SMK-37 Elite",
-/// "SMK-37 Pro" or "MKE-P37". None for FM-1 and unknown products.
+/// "SMK-37 Pro" or "MKE-P37". None for FM-1 and unknown products. The Donner
+/// Starrykey 37 Play reports its own name but runs the SMK-37 Pro build.
 pub(crate) fn parse_variant(product: &str) -> Option<&'static str> {
     let product = product.to_ascii_uppercase();
     if product.starts_with("MKE-P37") {
         Some("MKE-P37")
     } else if product.starts_with("SMK-37 ELITE") {
         Some("SMK-37 Elite")
-    } else if product.starts_with("SMK") {
+    } else if product.starts_with("SMK") || product.starts_with("STARRYKEY") {
         Some("SMK-37 Pro")
     } else {
         None
@@ -124,5 +127,21 @@ mod tests {
         assert_eq!(chip_tags("works on either flash chip"), ["any chip"]);
         assert_eq!(chip_tags("supports newer FM1s with the UC25HQ80"), ["new chip"]);
         assert!(chip_tags("works on the FM-1").is_empty());
+    }
+
+    /// Every hardware prefix the identities use counts as SMK-37 — not only "SMK":
+    /// an `MKE-P37` or Donner Starrykey product must not be filed as an FM-1.
+    #[test]
+    fn device_prefixes_cover_every_smk_model() {
+        for smk in ["SMK-37 Pro_016", "MKE-P37_900", "STARRYKEY37 PLAY_727"] {
+            assert_eq!(parse_device(smk), FirmwareDevice::Smk37, "{smk}");
+        }
+        for fm1 in ["FM-1_016", "Pocket AMP_911", ""] {
+            assert_eq!(parse_device(fm1), FirmwareDevice::Fm1, "{fm1}");
+        }
+        assert_eq!(parse_variant("MKE-P37_900"), Some("MKE-P37"));
+        assert_eq!(parse_variant("SMK-37 Elite_900"), Some("SMK-37 Elite"));
+        assert_eq!(parse_variant("STARRYKEY37 PLAY_727"), Some("SMK-37 Pro"));
+        assert_eq!(parse_variant("FM-1_900"), None);
     }
 }

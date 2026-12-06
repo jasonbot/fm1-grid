@@ -442,3 +442,54 @@ fn default_pane_power_on_records_install(cx: &mut TestAppContext) {
         });
     });
 }
+
+/// Flashing an SMK-37 package to a pane (the Library's Flash To…) sets the pane's
+/// board from the package, so it shows the SMK-37 panel and the SMK-37 device pill.
+#[gpui_kit::test]
+fn flashing_an_smk_package_to_a_pane_sets_its_board(cx: &mut TestAppContext) {
+    let _guard = ui_lock();
+    let (_window, app) = open_app(cx);
+    let index = fm1_performer::builtin::BUILTINS
+        .iter()
+        .position(|b| b.name == "Snoop37")
+        .expect("the bundled Snoop37");
+    cx.update(|cx| {
+        app.update(cx, |app, _| {
+            app.install_pick(
+                0,
+                fm1_performer::firmware_picker::FirmwarePick::Builtin(index),
+            );
+        });
+    });
+    cx.update(|cx| {
+        let slot = &app.read(cx).slots[0];
+        assert_eq!(slot.board, fm1_soc::Board::Smk37, "board from the package");
+        assert!(
+            slot.identity.as_deref().is_some_and(|id| id.starts_with("SMK")),
+            "identity: {:?}",
+            slot.identity
+        );
+    });
+}
+
+/// The pane picker builds from the library view; it must carry the SMK-37 rows.
+#[gpui_kit::test]
+fn the_library_lists_smk37_firmware(cx: &mut TestAppContext) {
+    let _guard = ui_lock();
+    let (_window, app) = open_app(cx);
+    cx.update(|cx| {
+        app.update(cx, |app, _| {
+            let rows: Vec<(String, fm1_performer::library::FirmwareDevice)> = app
+                .library
+                .list_clone()
+                .iter()
+                .map(|f| (f.name.clone(), f.device))
+                .collect();
+            assert!(
+                rows.iter()
+                    .any(|(_, d)| *d == fm1_performer::library::FirmwareDevice::Smk37),
+                "no SMK-37 row in the library view: {rows:?}"
+            );
+        });
+    });
+}

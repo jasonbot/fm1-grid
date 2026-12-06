@@ -9,17 +9,39 @@ impl GridApp {
             self.release_held_keys();
             self.active = slot;
             self.leds = [0.0; 41];
+            self.smk_leds = [0.0; 19];
+            self.smk_pad_colors = [0; 16];
         }
     }
     pub(super) fn release_held_keys(&mut self) {
         if let Some(slot) = self.held_slot.take() {
             if let Some(handle) = &self.slots[slot].handle {
-                for (id, down) in self.held.iter().enumerate() {
-                    if *down {
-                        handle.send(Action::Key {
-                            id: id as u8,
-                            down: false,
-                        });
+                if self.slots[slot].board == fm1_soc::Board::Smk37 {
+                    for (id, down) in self.smk_sent.iter().enumerate() {
+                        if *down {
+                            handle.send(Action::Key {
+                                id: id as u8,
+                                down: false,
+                            });
+                        }
+                    }
+                    // Pads are momentary: a slot switch or power-off must let them go.
+                    for (p, down) in self.smk_pad_down.iter().enumerate() {
+                        if *down {
+                            handle.send(Action::Adc {
+                                ch: p as u8,
+                                value: 0,
+                            });
+                        }
+                    }
+                } else {
+                    for (id, down) in self.held.iter().enumerate() {
+                        if *down {
+                            handle.send(Action::Key {
+                                id: id as u8,
+                                down: false,
+                            });
+                        }
                     }
                 }
             }
@@ -27,6 +49,10 @@ impl GridApp {
         self.held = [false; 41];
         self.panel_down = [false; 41];
         self.kb_down = [false; 41];
+        self.smk_sent = [false; 64];
+        self.smk_panel_down = [false; 64];
+        self.smk_pad_down = [false; 16];
+        self.smk_drag = None;
     }
     pub(crate) fn load_builtin(&mut self, slot: usize, index: usize) -> bool {
         let Some(firmware) = BUILTINS.get(index) else {
@@ -161,7 +187,7 @@ impl GridApp {
     /// slot's current firmware (a download, import or removal changed the list).
     pub(crate) fn refresh_firmware_combos(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for slot in 0..MAX_SLOTS {
-            let delegate = crate::firmware_picker::FirmwareDelegate::from_app(self);
+            let delegate = crate::firmware_picker::FirmwareDelegate::from_app_all(self);
             let selected = match &self.slots[slot].source {
                 Some(Source::Builtin(index)) => Some(
                     fm1_performer::firmware_picker::FirmwarePick::Builtin(*index),
@@ -226,12 +252,24 @@ impl GridApp {
         self.slots[slot].handle = None;
         self.sync_pane(slot);
         self.slots[slot].usb_midi = fm1_performer::usbmidi::advertised(&bytes);
+        // The board and identity come from the package's header, before it is moved into
+        // the emulator: they pick the on-screen panel and the sidebar's device pill.
+        if package {
+            let (_, identity) = fm1_soc::fwsc::container(&bytes);
+            self.slots[slot].board = fm1_soc::Board::of_identity(&identity);
+            self.slots[slot].identity = (!identity.is_empty()).then_some(identity);
+        } else {
+            self.slots[slot].board = fm1_soc::Board::Fm1;
+            self.slots[slot].identity = None;
+        }
         self.slots[slot].source = Some(source);
         self.slots[slot].label = Some(label.clone());
         self.slots[slot].error = None;
         self.master[slot] = 900;
         if slot == self.active {
             self.leds = [0.0; 41];
+            self.smk_leds = [0.0; 19];
+            self.smk_pad_colors = [0; 16];
         }
         self.rings[slot].reset();
 
@@ -319,6 +357,8 @@ impl GridApp {
             self.rings[slot].reset();
             if slot == self.active {
                 self.leds = [0.0; 41];
+                self.smk_leds = [0.0; 19];
+                self.smk_pad_colors = [0; 16];
             }
             self.frames[slot] = None;
         }

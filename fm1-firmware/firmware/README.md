@@ -46,11 +46,18 @@ time.
   hub does not mirror it); the entry is `index_only`, so only its metadata ships and
   the package is never baked into the binary. Version 102 and its hash were checked
   on 2026-11-26.
+* **Snoop37** and **ChoralRoot (SMK-37)** are the SMK-37 builds from genkigenki's
+  SMK-37 page (genkigenki.github.io/smk37): SLOOP 2.8.5 by isod89 and ChoralRoot
+  0.24-beta3 by Quixotic7, ported to the SMK-37 by genkigenki. Both are the SMK-37
+  Pro packages, downloaded and hash-checked on 2026-12-06. Their `device` is
+  `smk37-pro` and the `SMK-37 Pro` tag names the variant.
 
 ## Notes
 
 * The packages are used unmodified: no patching, no re-signing.
-* Only FM-1 (not SMK-37) packages work in the emulator.
-* Licences stay with the authors: GPL-3.0 for everything hub-mirrored, Apache-2.0 for
-  FM-1_016, GPLv3 with the FM1 SDK linking exception for FM1 Open V14, proprietary for
-  Baud Girl (FM-1+VA), which is metadata-only. The Rust application code is MIT.
+* FM-1 packages run on the FM-1 panel and SMK-37 packages on the SMK-37 panel; the
+  emulator picks the panel from the package's identity.
+* Licences stay with the authors: GPL-3.0 for everything hub-mirrored and the SMK-37
+  ports, Apache-2.0 for FM-1_016, GPLv3 with the FM1 SDK linking exception for FM1
+  Open V14, proprietary for Baud Girl (FM-1+VA), which is metadata-only. The Rust
+  application code is MIT.

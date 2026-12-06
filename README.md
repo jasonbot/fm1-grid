@@ -2,10 +2,11 @@
 
 ![Logo Image](./logo.svg)
 
-Four M-VAVE FM-1 synths in a 2×2 grid. Each pane has its own firmware and screen.
-Built with gpui-kit. The Devices tab also flashes live FM-1 units and SMK-37
-units of all types (including the Donner StarryKeys), and copies firmware to
-running Cardputers over Wi-Fi.
+Four M-VAVE synths in a 2×2 grid. Each pane has its own firmware and screen: pick
+an FM-1 or an SMK-37 package and the pane runs it with the matching on-screen
+panel. Built with gpui-kit. The Devices tab also flashes live FM-1 units and
+SMK-37 units of all types (including the Donner StarryKeys), and copies firmware
+to running Cardputers over Wi-Fi.
 
 ![Emulator tab](./screenshot/emulator.png)
 
@@ -29,7 +30,13 @@ cargo run --release -p fm1-grid
 - The selected card gets a slight fisheye bulge. Its screen also shows in the sidebar at 1x, 2x, 3x, 4x or 6x.
 - The grid background follows the main color of the selected screen.
 - The front panel is a working control surface. Click keys and buttons. Turn knobs with −/+ or the mouse wheel.
-- The panel lights follow the firmware and your keyboard.
+- The panel follows the pane's firmware: an FM-1 package shows the FM-1 keys and knobs; an SMK-37 package shows the SMK-37's 37 keys, pads, sliders, wheels, knobs and buttons. Drag a slider or wheel, click the pads and keys, and turn the knobs with −/+ or the wheel.
+- The panel lights follow the firmware and your keyboard. The SMK-37's pads show the colors its firmware sends.
+- The sidebar's top bar shows a small pill with the device the pane emulates (FM-1, SMK-37 Pro, SMK-37 Elite or MKE-P37).
+
+An SMK-37 pane, with its pads, sliders and knobs:
+
+![SMK-37 panel](./screenshot/smk37-panel.png)
 
 ### Firmware picker
 
@@ -80,7 +87,7 @@ The `.fwsc` files are gitignored. A fresh build downloads and checks any missing
 - Each unit has a flash switch and firmware picker.
 - Flashing opens the same progress dialog as the Library tab, with a terminal that follows the unit through its reboot.
 - **Rescue** adds every MIDI port as a flash target. Use it for a unit that no longer answers to its name. With Rescue on, each live unit also gets **Download mode**, which sends the firmware soft key that restarts it into the chip’s USB download mode.
-- The emulator cannot run SMK-37 firmware. Those rows can only go to a live unit.
+- A pane runs FM-1 and SMK-37 firmware; the package's identity picks the panel. SMK-37 rows also go to a live unit from the Library's **Flash To…** menu.
 - A unit in ROM download mode shows its model, firmware and bootloader. With Rescue on, it can take m-bootloader. Download-mode discovery and flashing work on Linux, macOS and Windows; macOS needs sudo and an unmounted unit, and Windows needs administrator access.
 - **Back up flash** stores a datestamped, full-flash backup in the app data store; installing m-bootloader, or flashing firmware from either app, also makes one. **Restore backup…** lists backups that match the unit’s model, chip key and flash, and writes the whole flash back.
 - With Rescue on, a download-mode unit gets the same searchable firmware combobox as an emulator pane; picking a Library `.fwsc` flashes its application area, keeping the boot area and factory data.

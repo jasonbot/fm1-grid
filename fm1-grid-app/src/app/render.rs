@@ -115,6 +115,9 @@ impl GridApp {
                         // them into the wanted state.
                         this.kb_down = [false; 41];
                         this.panel_down = [false; 41];
+                        this.smk_panel_down = [false; 64];
+                        this.smk_drag = None;
+                        this.smk_release_pads();
                         this.sync_held();
                     }
                     this.active_tab = ix;

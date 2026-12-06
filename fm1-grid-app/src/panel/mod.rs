@@ -1,9 +1,10 @@
-//! The miniature FM-1 front panel at the bottom of the Emulator tab: a working control
-//! surface whose keys, buttons and knob ends are clickable, whose knobs also turn with
-//! the mouse wheel, and whose LEDs follow both the computer keyboard and the emulated
-//! firmware's own LED state. The layout is fixed geometry from the FM-1 control map
-//! ([`fm1_performer::keys`]), drawn with absolutely positioned elements; the panel's rendered
-//! width is recorded during prepaint so the geometry tracks the window.
+//! The on-screen front panel at the bottom of the Emulator tab: a working control
+//! surface whose keys, buttons, pads, sliders and knob ends are clickable, whose knobs
+//! also turn with the mouse wheel, and whose LEDs follow both the computer keyboard and
+//! the emulated firmware's own LED state. [`control_display`](GridApp::control_display)
+//! picks the panel from the pane's board: the FM-1's here, the SMK-37's in [`smk`].
+//! Both are fixed geometry drawn with absolutely positioned elements; the panel's
+//! rendered width is recorded during prepaint so the geometry tracks the window.
 
 use crate::app::GridApp;
 use crate::theme::mix_hsla;
@@ -81,6 +82,7 @@ const PANEL_MAX_W: f32 = 1040.0;
 /// The smallest the panel lays out at; a narrower window clips the right edge.
 const PANEL_MIN_W: f32 = 320.0;
 
+
 mod paint;
 use paint::{
     key_strip, led_bottom, led_window, panel_colors, strip_colors, strip_height, PanelColors,
@@ -94,12 +96,21 @@ enum KnobTarget {
 }
 
 impl GridApp {
-    /// A miniature FM-1 front panel. It is a working control surface: note keys and
-    /// buttons can be clicked, the knobs are turned with the -/+ ends or the mouse
-    /// wheel, and both the computer keyboard and the emulated firmware's LEDs light
-    /// the indicators. `compact` shortens the keyboard by [`KEY_COMPACT_LOSS`] when
-    /// the window is too short for the full-height stack.
-    pub fn control_display(&mut self, cx: &mut Context<Self>, compact: bool) -> impl IntoElement {
+    /// The pane's on-screen front panel, picked by the board its firmware runs on:
+    /// the FM-1's here, the SMK-37's in [`smk`]. Either is a working control surface —
+    /// keys, buttons, pads and sliders can be clicked, the knobs are turned with the
+    /// -/+ ends or the mouse wheel, and both the computer keyboard and the emulated
+    /// firmware's LEDs light the indicators. `compact` shortens the keyboard by
+    /// [`KEY_COMPACT_LOSS`] when the window is too short for the full-height stack.
+    pub fn control_display(&mut self, cx: &mut Context<Self>, compact: bool) -> AnyElement {
+        if self.slots[self.active].board == fm1_soc::Board::Smk37 {
+            return self.smk_control_display(cx, compact).into_any_element();
+        }
+        self.fm1_control_display(cx, compact).into_any_element()
+    }
+
+    /// The miniature FM-1 front panel.
+    fn fm1_control_display(&mut self, cx: &mut Context<Self>, compact: bool) -> impl IntoElement {
         let key_height = if compact {
             KEY_HEIGHT - KEY_COMPACT_LOSS
         } else {
@@ -671,6 +682,8 @@ impl GridApp {
             )
     }
 }
+
+mod smk;
 
 #[cfg(test)]
 mod tests;

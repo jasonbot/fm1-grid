@@ -1076,3 +1076,23 @@
             assert!((1..=12).contains(&m) && (1..=31).contains(&d) && y >= 1);
         }
     }
+
+    /// The bundled SMK-37 builds carry their device and variant tag: the emulator
+    /// picks the SMK-37 panel from `device`, and the flash menu's unit check from the
+    /// `SMK-37 Pro` tag.
+    #[test]
+    fn bundled_smk37_builds_carry_their_device_and_variant() {
+        for name in ["Snoop37", "ChoralRoot (SMK-37)"] {
+            let b = BUILTINS
+                .iter()
+                .find(|b| b.name == name)
+                .unwrap_or_else(|| panic!("missing bundled {name}"));
+            assert_eq!(crate::sources::parse_device(b.device), FirmwareDevice::Smk37, "{name}");
+            assert!(
+                b.tags.split(',').any(|tag| tag.trim() == "SMK-37 Pro"),
+                "{name}: no SMK-37 Pro variant tag in {:?}",
+                b.tags
+            );
+            assert!(!b.url.is_empty(), "{name}: no download url");
+        }
+    }

@@ -1,7 +1,9 @@
 //! The FM-1 control map: which computer key plays which FM-1 key/button, and the layout
 //! of the miniature front panel (function rows, note keys). Pure data, no logic.
 //! Computer keys are gpui keystroke names (`KeyDownEvent::keystroke.key`): lowercase
-//! letters, digits, and the literal punctuation keys.
+//! letters, digits, and the literal punctuation keys. The SMK-37 panel reuses the
+//! [`PIANO`] layout (its keybed is C3..C6, so C4..F5 land on the same notes) and
+//! [`panel_key_hint`] for its key hints; its buttons, pads and faders have no keys.
 
 /// The computer-keyboard layout shared with fm1-live: C4..F5 on the piano keys. The low
 /// octave F3..B3 uses the seven letters nothing else claims: the bottom-row run C V B N M

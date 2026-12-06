@@ -5,6 +5,9 @@ impl GridApp {
     /// the mouse-held controls on the front panel and the physical MIDI keyboard.
     /// Returns whether the emulated key state changed (the panel's LEDs follow it).
     pub(crate) fn sync_held(&mut self) -> bool {
+        if self.slots[self.active].board == fm1_soc::Board::Smk37 {
+            return self.sync_held_smk();
+        }
         if self.held_slot.is_some_and(|slot| slot != self.active) {
             self.release_held_keys();
         }
@@ -34,6 +37,106 @@ impl GridApp {
         self.held_slot = want.iter().any(|&down| down).then_some(self.active);
         before != self.held
     }
+
+    /// The SMK-37's key state: the computer keyboard's notes and the physical MIDI
+    /// keyboard's are translated from the FM-1's ids to the SMK keybed (C4 = FM-1 id
+    /// 21 = SMK id 12), and the panel's mouse-held keys/buttons are merged in. The
+    /// SMK-37's buttons, pads and faders have no computer keys.
+    fn sync_held_smk(&mut self) -> bool {
+        if self.held_slot.is_some_and(|slot| slot != self.active) {
+            self.release_held_keys();
+        }
+        let mut want = self.smk_panel_down;
+        for (id, down) in self.midi_keys.held().into_iter().enumerate() {
+            if down {
+                if let Some(smk) = smk_key_of(id) {
+                    want[smk as usize] = true;
+                }
+            }
+        }
+        for (id, down) in self.kb_down.iter().enumerate() {
+            if *down {
+                if let Some(smk) = smk_key_of(id) {
+                    want[smk as usize] = true;
+                }
+            }
+        }
+        let before = self.smk_sent;
+        let Some(handle) = self.slots[self.active].handle.as_ref() else {
+            self.smk_sent = [false; 64];
+            self.held_slot = None;
+            return before != self.smk_sent;
+        };
+        for (id, &down) in want.iter().enumerate() {
+            if down != self.smk_sent[id] {
+                handle.send(Action::Key {
+                    id: id as u8,
+                    down,
+                });
+                self.smk_sent[id] = down;
+            }
+        }
+        self.held_slot = want.iter().any(|&down| down).then_some(self.active);
+        before != self.smk_sent
+    }
+
+    /// Whether an SMK-37 key or button is down (computer keyboard, MIDI keyboard or
+    /// panel mouse), for the panel's lit state.
+    pub(crate) fn smk_down(&self, id: u8) -> bool {
+        self.smk_sent.get(id as usize).copied().unwrap_or(false)
+            || self.smk_panel_down.get(id as usize).copied().unwrap_or(false)
+    }
+
+    /// The SMK-37 pads currently held with the mouse.
+    pub(crate) fn smk_pad_held(&self, p: usize) -> bool {
+        self.smk_pad_down.get(p).copied().unwrap_or(false)
+    }
+
+    /// Set an SMK-37 analog input (`ANALOG_*`) on the active pane and send it.
+    pub(crate) fn set_smk_analog(&mut self, ch: u8, value: u16) {
+        let slot = self.active;
+        let value = value.min(1023);
+        if self.smk_analog[slot][ch as usize] == value {
+            return;
+        }
+        self.smk_analog[slot][ch as usize] = value;
+        if let Some(handle) = &self.slots[slot].handle {
+            handle.send(Action::Adc { ch, value });
+        }
+    }
+
+    /// The active slot's SMK-37 analog input value.
+    pub(crate) fn smk_analog(&self, ch: u8) -> u16 {
+        self.smk_analog[self.active][ch as usize]
+    }
+
+    /// A mouse press on the SMK-37 panel: a key or button goes down.
+    pub(crate) fn smk_press(&mut self, id: u8) {
+        if (id as usize) < 64 {
+            self.smk_panel_down[id as usize] = true;
+            self.sync_held();
+        }
+    }
+
+    /// An SMK-37 pad pressed or let go: its analog force jumps up or falls to rest.
+    pub(crate) fn smk_pad_press(&mut self, p: usize, down: bool) {
+        if p >= 16 {
+            return;
+        }
+        self.smk_pad_down[p] = down;
+        self.set_smk_analog(p as u8, if down { 700 } else { 0 });
+    }
+
+    /// Lift every SMK-37 pad held with the mouse (a mouse release).
+    pub(crate) fn smk_release_pads(&mut self) {
+        for p in 0..16 {
+            if self.smk_pad_down[p] {
+                self.smk_pad_down[p] = false;
+                self.set_smk_analog(p as u8, 0);
+            }
+        }
+    }
+
     /// PgUp/PgDn on the Library tab: scroll the list by ~a viewport.
     pub(super) fn scroll_library(&mut self, pages: f32) {
         let next = page_offset(
@@ -169,7 +272,20 @@ impl GridApp {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.active_tab == 0 && self.panel_down.iter().any(|&down| down) {
+        if self.active_tab != 0 {
+            return;
+        }
+        if self.slots[self.active].board == fm1_soc::Board::Smk37 {
+            self.smk_drag = None;
+            self.smk_release_pads();
+            if self.smk_panel_down.iter().any(|&down| down) {
+                self.smk_panel_down = [false; 64];
+                self.sync_held();
+                cx.notify();
+            }
+            return;
+        }
+        if self.panel_down.iter().any(|&down| down) {
             self.panel_down = [false; 41];
             self.sync_held();
             cx.notify();
@@ -216,4 +332,11 @@ impl GridApp {
         // A link added and then dropped within the window is gone from both maps.
         !self.graph_added.is_empty() || !self.graph_removed.is_empty()
     }
+}
+
+/// The SMK-37 key id for an FM-1 key id, or None when the FM-1 id is not on the SMK
+/// keybed (its buttons, or above G5): the FM-1's F3..G5 (ids 14..40) are the SMK's
+/// keybed ids 5..31 (C4 = FM-1 21 = SMK 12).
+fn smk_key_of(fm1_id: usize) -> Option<u8> {
+    (14..=40).contains(&fm1_id).then(|| (fm1_id - 9) as u8)
 }

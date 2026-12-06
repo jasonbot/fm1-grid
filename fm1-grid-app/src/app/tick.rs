@@ -419,7 +419,30 @@ impl GridApp {
         for (shown, &now) in self.leds.iter_mut().zip(fresh.iter()) {
             *shown = now.max(*shown * 0.8);
         }
-        changed || lit_before != self.lit_bits()
+        // The SMK-37's button LEDs and pad colours, from the same scan.
+        let smk_lit_before = self.smk_lit_bits();
+        let pads_before = self.smk_pad_colors;
+        if self.slots[self.active].board == fm1_soc::Board::Smk37 {
+            if let Some(handle) = &self.slots[self.active].handle {
+                let fresh = handle.smk_leds();
+                for (shown, &now) in self.smk_leds.iter_mut().zip(fresh.iter()) {
+                    *shown = now.max(*shown * 0.8);
+                }
+                self.smk_pad_colors = handle.pads();
+            }
+        }
+        changed
+            || lit_before != self.lit_bits()
+            || smk_lit_before != self.smk_lit_bits()
+            || pads_before != self.smk_pad_colors
+    }
+
+    /// The SMK-37 button LEDs above the lit threshold, as a bitmask (for repaint checks).
+    pub(super) fn smk_lit_bits(&self) -> u32 {
+        self.smk_leds
+            .iter()
+            .enumerate()
+            .fold(0u32, |bits, (id, &v)| bits | ((v > 0.04) as u32) << id)
     }
     /// The panel's lit-LED set as a bitmap (the rendering threshold), for change
     /// detection across ticks.

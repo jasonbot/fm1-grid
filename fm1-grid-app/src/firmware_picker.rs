@@ -62,8 +62,14 @@ impl FirmwareDelegate {
         Self::build(app, false)
     }
 
+    /// The pane picker: FM-1 and SMK-37 packages both, since the emulator runs either
+    /// board (the package's identity picks the panel).
+    pub(crate) fn from_app_all(app: &mut GridApp) -> Self {
+        Self::build(app, true)
+    }
+
     /// The same picker, for a unit whose model is known: a download-mode SMK-37
-    /// can use SMK packages; the emulator selector stays FM-1 only.
+    /// can use SMK packages.
     pub(crate) fn from_app_for(app: &mut GridApp, model: &str) -> Self {
         Self::build(app, model.starts_with("SMK-37"))
     }
@@ -74,8 +80,8 @@ impl FirmwareDelegate {
             if firmware.status != Status::Available {
                 continue;
             }
-            // The emulator runs FM-1 firmware only; SMK-37 packages belong to the
-            // Library listing (their installers are the makers' own).
+            // The Devices flash pickers stay FM-1 only (SMK packages reach a unit
+            // through the Library's Flash To menu); the pane picker takes both boards.
             if !include_smk && firmware.device == FirmwareDevice::Smk37 {
                 continue;
             }

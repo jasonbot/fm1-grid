@@ -1,5 +1,5 @@
 //! The look. App chrome follows the gpui-kit theme (`cx.theme()` tokens at the call
-//! site), and the front panel's colours are derived from it in `panel.rs`; this
+//! site), and the front panel's colours are derived from it in `panel/`; this
 //! module keeps only the colour helpers they share, the bundled theme catalog and
 //! the layout constants. The runtime accent families are computed in their own
 //! modules, not loaded from JSON. The one computed colour in the app is the grid

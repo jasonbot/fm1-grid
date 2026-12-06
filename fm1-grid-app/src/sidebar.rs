@@ -237,5 +237,28 @@ impl GridApp {
                         cx.notify();
                     })),
             )
+            .when(self.slots[slot].source.is_some(), |row| {
+                // The device the pane emulates, from the package's identity: FM-1 or
+                // an SMK-37 model. The pane shows the matching on-screen panel.
+                let device = self.slots[slot]
+                    .identity
+                    .as_deref()
+                    .and_then(fm1_performer::hardware::device_type)
+                    .unwrap_or("FM-1");
+                row.child(
+                    div()
+                        .id(("device-pill", slot))
+                        .test_support()
+                        .flex_none()
+                        .rounded_full()
+                        .px(px(8.0))
+                        .py(px(2.0))
+                        .text_size(px(10.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .bg(cx.theme().muted)
+                        .text_color(cx.theme().muted_foreground)
+                        .child(device.to_string()),
+                )
+            })
     }
 }

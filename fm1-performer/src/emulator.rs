@@ -44,14 +44,10 @@ struct Machine {
 }
 
 impl Machine {
-    /// Build a machine from a `.fwsc` update package (a community firmware or M-VAVE's own).
+    /// Build a machine from a `.fwsc` update package (a community firmware or M-VAVE's own),
+    /// FM-1 or SMK-37: the board comes from the package's identity (`stock.board`).
     fn from_package(bytes: &[u8]) -> Result<Self, String> {
         let stock = fm1_soc::stock_from_package(bytes, None)?;
-        if stock.board != Board::Fm1 {
-            return Err(
-                "this package is for the SMK-37; only FM-1 firmware can be emulated here".into(),
-            );
-        }
         let mut soc = Soc::new(RAM_SIZE, stock.xip.clone());
         soc.periph.hz = CPU_HZ;
         soc.periph.skip_idle = true;
@@ -90,14 +86,26 @@ impl Machine {
             machine::run_blocks(cpu, soc, k, pending_tick)
         })
     }
+
+    /// The panel the firmware drives: the FM-1's or the SMK-37's.
+    fn board(&self) -> Board {
+        self.soc.board
+    }
 }
 
 /// A running emulator. Dropping the handle stops its thread.
 pub struct EmulatorHandle {
     pub lcd: SharedLcd,
     pub tx: Sender<Action>,
-    /// Brightness (0..1) of each of the 41 front-panel LEDs, as the firmware drives them.
+    /// Which panel the firmware drives: the FM-1's keys/buttons or the SMK-37's.
+    board: Board,
+    /// Brightness (0..1) of each of the 41 front-panel LEDs, as the firmware drives them
+    /// (FM-1).
     leds: Arc<Mutex<[f32; 41]>>,
+    /// The SMK-37's button LEDs (0..1 each), as the firmware drives them.
+    smk_leds: Arc<Mutex<[f32; fm1_soc::smk::NLED]>>,
+    /// The SMK-37's pad LED colours (0xRRGGBB) from the last frame.
+    pads: Arc<Mutex<[u32; fm1_soc::smk::NPAD]>>,
     status: Arc<Mutex<String>>,
     /// Audio dropouts inside the trailing five-second window, refreshed twice a second.
     drops_5s: Arc<AtomicU64>,
@@ -131,8 +139,11 @@ impl EmulatorHandle {
             engine.soc.flash.mem = saved;
         }
 
+        let board = engine.board();
         let lcd: SharedLcd = Arc::new(Mutex::new(vec![0u16; LCD_W * LCD_H]));
         let leds = Arc::new(Mutex::new([0.0f32; 41]));
+        let smk_leds = Arc::new(Mutex::new([0.0f32; fm1_soc::smk::NLED]));
+        let pads = Arc::new(Mutex::new([0u32; fm1_soc::smk::NPAD]));
         let status = Arc::new(Mutex::new("booting".to_string()));
         let drops_5s = Arc::new(AtomicU64::new(0));
         let running = Arc::new(AtomicBool::new(true));
@@ -142,6 +153,8 @@ impl EmulatorHandle {
         let thread = {
             let lcd = lcd.clone();
             let leds = leds.clone();
+            let smk_leds = smk_leds.clone();
+            let pads = pads.clone();
             let status = status.clone();
             let drops_5s = drops_5s.clone();
             let running = running.clone();
@@ -160,6 +173,8 @@ impl EmulatorHandle {
                         ring,
                         lcd,
                         leds,
+                        smk_leds,
+                        pads,
                         status,
                         drops_5s,
                         running,
@@ -173,7 +188,10 @@ impl EmulatorHandle {
         Ok(Self {
             lcd,
             tx,
+            board,
             leds,
+            smk_leds,
+            pads,
             status,
             drops_5s,
             running,
@@ -208,6 +226,24 @@ impl EmulatorHandle {
         self.leds.lock().map(|l| *l).unwrap_or([0.0; 41])
     }
 
+    /// Which panel the firmware drives.
+    pub fn board(&self) -> Board {
+        self.board
+    }
+
+    /// The SMK-37's button LED brightness (0..1, one per button).
+    pub fn smk_leds(&self) -> [f32; fm1_soc::smk::NLED] {
+        self.smk_leds
+            .lock()
+            .map(|l| *l)
+            .unwrap_or([0.0; fm1_soc::smk::NLED])
+    }
+
+    /// The SMK-37's pad LED colours (0xRRGGBB), from the firmware's last LED frame.
+    pub fn pads(&self) -> [u32; fm1_soc::smk::NPAD] {
+        self.pads.lock().map(|p| *p).unwrap_or([0; fm1_soc::smk::NPAD])
+    }
+
     pub fn is_running(&self) -> bool {
         self.running.load(Ordering::Relaxed)
     }
@@ -233,6 +269,8 @@ fn run_emulator(
     ring: Arc<AudioRing>,
     lcd: SharedLcd,
     leds: Arc<Mutex<[f32; 41]>>,
+    smk_leds: Arc<Mutex<[f32; fm1_soc::smk::NLED]>>,
+    pads: Arc<Mutex<[u32; fm1_soc::smk::NPAD]>>,
     status: Arc<Mutex<String>>,
     drops_5s: Arc<AtomicU64>,
     running: Arc<AtomicBool>,
@@ -245,7 +283,6 @@ fn run_emulator(
     let mut last_lcd = Instant::now() - Duration::from_millis(16);
     let mut last_stat = Instant::now();
     let (mut stat_emu, mut stat_wall) = (0u64, Instant::now());
-    let mut lcd_buf = vec![0u16; LCD_W * LCD_H];
     // Samples of the from-zero underrun counter, kept to the trailing DROP_WINDOW.
     let mut drop_log: VecDeque<(Instant, u64)> = VecDeque::new();
 
@@ -261,8 +298,10 @@ fn run_emulator(
             offset_ms += real - emu_ms - LEAD_MS;
         }
 
-        let buffered = ring.q.lock().map(|q| q.len()).unwrap_or(0) as f64 / SAMPLES_PER_MS;
+        // The audio gate reads the queue length; a firmware that has not started
+        // streaming (and audio that is off) needs no lock for it.
         let behind = if audio_enabled && m.soc.periph.audio_halves > 0 {
+            let buffered = ring.q.lock().map(|q| q.len()).unwrap_or(0) as f64 / SAMPLES_PER_MS;
             buffered < AUDIO_TARGET_MS
         } else {
             emu_ms < real + LEAD_MS
@@ -292,13 +331,22 @@ fn run_emulator(
         }
 
         if last_lcd.elapsed() >= Duration::from_millis(16) {
-            lcd_buf.copy_from_slice(&m.soc.lcd.fb);
             if let Ok(mut shared) = lcd.lock() {
-                shared.copy_from_slice(&lcd_buf);
+                shared.copy_from_slice(&m.soc.lcd.fb);
             }
             let panel_leds = m.soc.periph.led_take();
             if let Ok(mut shared) = leds.lock() {
                 *shared = panel_leds;
+            }
+            if m.soc.board == Board::Smk37 {
+                let smk = m.soc.periph.smk.led_take();
+                if let Ok(mut shared) = smk_leds.lock() {
+                    *shared = smk;
+                }
+                let pc = m.soc.periph.smk.pads;
+                if let Ok(mut shared) = pads.lock() {
+                    *shared = pc;
+                }
             }
             last_lcd = Instant::now();
         }
@@ -385,5 +433,35 @@ mod tests {
             "the restored device drew nothing"
         );
         assert!(second.status().contains('x'), "status: {}", second.status());
+    }
+
+    /// Boot an SMK-37 package end to end, when one is at hand: `FM1_SMK_PKG` names a
+    /// `.fwsc` (a unit's own, or a community build). Skipped when unset, like the
+    /// emulator's own package test. The emulator must take the package's board, run
+    /// it, and draw.
+    #[test]
+    fn smk_package_boots_and_draws() {
+        let Some(path) = std::env::var_os("FM1_SMK_PKG") else {
+            return eprintln!("no FM1_SMK_PKG: skipped");
+        };
+        let bytes = std::fs::read(&path).expect("read FM1_SMK_PKG");
+        let ring = Arc::new(AudioRing::new());
+        let mut handle = EmulatorHandle::start(
+            "smk".to_string(),
+            bytes,
+            true,
+            ring,
+            false,
+            None,
+            None,
+        )
+        .expect("the SMK-37 package boots");
+        assert_eq!(handle.board(), fm1_soc::Board::Smk37, "the board is the package's");
+        std::thread::sleep(Duration::from_millis(3000));
+        let lcd = handle.lcd.lock().unwrap().clone();
+        let status = handle.status();
+        handle.stop();
+        assert!(lcd.iter().any(|&px| px != 0), "the SMK-37 drew nothing");
+        assert!(status.contains('x'), "status: {status}");
     }
 }

@@ -5,7 +5,7 @@
 //! [`crate::sidebar`] (device sidebar), [`crate::graph`] (the MIDI graph editor in the
 //! sidebar), [`crate::panel`] (the miniature front panel) and [`crate::transport`] (the
 //! bottom bar). The look lives in [`crate::theme`] plus the gpui-kit theme tokens, LCD
-//! pixel work in [`crate::lcd`], and the FM-1 control maps in [`fm1_performer::keys`].
+//! pixel work in [`crate::lcd`], and the panel control maps in [`fm1_performer::keys`].
 //!
 //! egui used to poll the keyboard once per frame; gpui delivers key events instead, so
 //! the held computer keys are tracked in [`GridApp::kb_down`] from `on_key_down` /
@@ -87,6 +87,12 @@ pub(crate) struct Slot {
     pub source: Option<Source>,
     pub label: Option<String>,
     pub error: Option<String>,
+    /// The board the selected firmware runs on: the FM-1's panel or the SMK-37's.
+    /// Known from the package's identity at install, before the pane is powered on.
+    pub board: fm1_soc::Board,
+    /// The package's identity string (`FM-1_015`, `SMK-37 Pro_016`), for the device
+    /// pill. None for a raw image.
+    pub identity: Option<String>,
     /// The firmware advertises USB-MIDI on real hardware (the emulator cannot bridge
     /// it; the MIDI graph shows it for context).
     pub usb_midi: bool,
@@ -111,6 +117,25 @@ struct SlotRecord {
 
 fn default_pinned() -> bool {
     true
+}
+
+/// What a mouse drag on the SMK-37 panel is moving.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SmkDrag {
+    /// Fader F1..F4 (analog 16..19).
+    Fader(usize),
+    Pitch,
+    Mod,
+}
+
+/// The SMK-37's analog inputs at rest: pads and faders down, the pitch wheel centred,
+/// the mod wheel down, no pedal (as a unit with nothing plugged in).
+fn smk_analog_default() -> [u16; 23] {
+    let mut a = [0u16; 23];
+    a[fm1_soc::smk::ANALOG_PITCH as usize] = fm1_soc::smk::PITCH_REST;
+    a[fm1_soc::smk::ANALOG_MOD as usize] = fm1_soc::smk::MOD_REST;
+    a[fm1_soc::smk::ANALOG_PEDAL as usize] = 985;
+    a
 }
 
 /// An emulator's audio health, from its five-second dropout window: the colour of
@@ -366,8 +391,25 @@ pub struct GridApp {
     pub(crate) graph_view_h: f32,
     /// The front panel's rendered width, recorded during prepaint.
     pub(crate) panel_width: f32,
+    /// The front panel's window-space origin, recorded during prepaint: a drag on the
+    /// SMK-37's faders or wheels maps the pointer to a control value through it.
+    pub(crate) panel_origin: (f32, f32),
     /// Mouse-wheel detent accumulator for the panel knobs: (group, fractional detents).
     pub(crate) wheel_acc: (u32, f32),
+    /// SMK-37 keys/buttons currently sent as down to the active emulator.
+    smk_sent: [bool; 64],
+    /// SMK-37 keys/buttons held with the mouse on the panel.
+    smk_panel_down: [bool; 64],
+    /// SMK-37 pads currently held with the mouse.
+    smk_pad_down: [bool; 16],
+    /// The SMK-37's analog inputs per slot: 16 pads, 4 faders, then pitch and mod.
+    smk_analog: [[u16; 23]; MAX_SLOTS],
+    /// The SMK-37's button-LED brightness for the active slot, smoothed for the panel.
+    pub(crate) smk_leds: [f32; 19],
+    /// The SMK-37's pad LED colours (0xRRGGBB) for the active slot.
+    pub(crate) smk_pad_colors: [u32; 16],
+    /// Which fader or wheel a mouse drag on the SMK-37 panel is moving.
+    pub(crate) smk_drag: Option<SmkDrag>,
     /// The beat light's state last tick, so its flips repaint without a constant poll.
     last_beat: bool,
     /// Ticks since start, driving the half-second external-state sweep.

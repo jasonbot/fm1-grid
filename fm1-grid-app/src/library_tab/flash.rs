@@ -45,14 +45,10 @@ impl GridApp {
             Vec::new()
         };
         let networked = !cardputers.is_empty();
-        let smk37 = firmware.device == FirmwareDevice::Smk37;
-        // SMK-37 builds run on the real keyboard only; emulator panes are FM-1.
-        // Any Cardputer can store any package on its SD card.
-        let has_targets = if smk37 {
-            !units.is_empty() || networked
-        } else {
-            !units.is_empty() || !slots.is_empty() || networked
-        };
+        // Both boards run in a pane now (the package's identity picks the panel), so
+        // a pane is a target for FM-1 and SMK-37 firmware alike. Any Cardputer can
+        // store any package on its SD card.
+        let has_targets = !units.is_empty() || !slots.is_empty() || networked;
         let app = cx.entity().clone();
         Button::new(format!("lib-flash-{name}"))
             .label("Flash To…")
@@ -61,16 +57,11 @@ impl GridApp {
             .ghost()
             .rounded_none()
             .disabled(!flashable || !has_targets)
-            .when(smk37 && flashable && units.is_empty() && !networked, |button| {
-                button.tooltip(
-                    "SMK-37 firmware needs a live unit on USB or a Cardputer on the \
-                     network; emulator panes only run FM-1 firmware",
-                )
-            })
-            .when(!smk37 && !(flashable && has_targets), |button| {
+            .when(!(flashable && has_targets), |button| {
                 button.tooltip(
                     "Flashable needs the package at hand (builtin, on disk, or downloaded) \
-                     and a target (a live FM-1 on USB, or a powered-off unpinned pane)",
+                     and a target (a live unit on USB, a powered-off unpinned pane, or a \
+                     Cardputer on the network)",
                 )
             })
             .dropdown_menu(move |menu, _, _| {

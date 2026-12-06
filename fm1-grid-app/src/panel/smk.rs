@@ -324,7 +324,7 @@ impl GridApp {
             .w(px(SMK_WHEEL_W))
             .h(px(h))
             .rounded(px(4.0))
-            .bg(track)
+            .bg(sunken_fill(track))
             .border_1()
             .border_color(edge)
             .cursor_pointer()
@@ -345,7 +345,7 @@ impl GridApp {
                     .top(px(t * (h - SMK_WHEEL_HANDLE)))
                     .h(px(SMK_WHEEL_HANDLE))
                     .rounded(px(3.0))
-                    .bg(silk),
+                    .bg(raised_fill(silk)),
             )
             .child(
                 div()
@@ -400,7 +400,7 @@ impl GridApp {
                     .w(px(8.0))
                     .h(px(len))
                     .rounded(px(4.0))
-                    .bg(slot)
+                    .bg(sunken_fill(slot))
                     .border_1()
                     .border_color(edge),
             )
@@ -412,9 +412,20 @@ impl GridApp {
                     .w(px(34.0))
                     .h(px(18.0))
                     .rounded(px(4.0))
-                    .bg(cap)
+                    .bg(raised_fill(cap))
                     .border_1()
-                    .border_color(edge),
+                    .border_color(edge)
+                    // The grip line across the cap, as a real fader has.
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(4.0))
+                            .right(px(4.0))
+                            .top(px(8.0))
+                            .h(px(2.0))
+                            .rounded(px(1.0))
+                            .bg(edge),
+                    ),
             )
             .child(
                 div()

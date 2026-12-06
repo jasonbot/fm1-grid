@@ -85,7 +85,8 @@ const PANEL_MIN_W: f32 = 320.0;
 
 mod paint;
 use paint::{
-    key_strip, led_bottom, led_window, panel_colors, strip_colors, strip_height, PanelColors,
+    key_strip, led_bottom, led_window, panel_colors, raised_fill, strip_colors, strip_height,
+    sunken_fill, PanelColors,
 };
 
 /// What a three-part rotary group turns: the MASTER pot or one of the FM-1's encoders.
@@ -372,7 +373,7 @@ impl GridApp {
             .w(px(width))
             .h(px(GROUP_HEIGHT))
             .rounded(px(KNOB_RADIUS))
-            .bg(button)
+            .bg(raised_fill(button))
             .border_1()
             .border_color(edge)
             .flex()

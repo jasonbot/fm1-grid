@@ -183,3 +183,25 @@ pub(super) fn key_strip(fill: Hsla, pressed: bool, height: f32, dark: bool) -> A
             .into_any_element()
     }
 }
+
+/// A raised control's face — a knob, a fader cap, a wheel: a top-to-bottom gradient,
+/// lighter at the top, the same two-tone trick the keys' strips use. The panel bed is
+/// always dark, so the light comes from above whatever the app theme is.
+pub(super) fn raised_fill(fill: Hsla) -> Background {
+    depth_gradient(fill, true)
+}
+
+/// A recessed slot a fader or wheel travels in: the same gradient with the light
+/// coming from above, so the top edge reads as sunken.
+pub(super) fn sunken_fill(fill: Hsla) -> Background {
+    depth_gradient(fill, false)
+}
+
+fn depth_gradient(fill: Hsla, raised: bool) -> Background {
+    let (top, bottom) = strip_colors(fill, raised);
+    linear_gradient(
+        180.,
+        linear_color_stop(top, 0.),
+        linear_color_stop(bottom, 1.),
+    )
+}

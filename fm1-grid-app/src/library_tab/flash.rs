@@ -36,8 +36,19 @@ impl GridApp {
             .filter(|row| row.flash.is_none() && unit_accepts(firmware, row.identity.as_deref()))
             .map(|row| (row.name.clone(), row.identity.as_deref().and_then(device_type)))
             .collect();
-        let slots: Vec<usize> = (0..fm1_performer::MAX_SLOTS)
-            .filter(|&slot| !self.powered[slot] && !self.slots[slot].pinned)
+        // Every pane is listed; one that is on or pinned is disabled with the reason,
+        // so "no target" never hides why a pane cannot take a flash.
+        let panes: Vec<(usize, &'static str)> = (0..fm1_performer::MAX_SLOTS)
+            .map(|slot| {
+                let reason = if self.powered[slot] {
+                    "power it off first"
+                } else if self.slots[slot].pinned {
+                    "unpin it first"
+                } else {
+                    ""
+                };
+                (slot, reason)
+            })
             .collect();
         let cardputers = if self.cardputers_enabled {
             self.cardputers.targets()
@@ -48,7 +59,7 @@ impl GridApp {
         // Both boards run in a pane now (the package's identity picks the panel), so
         // a pane is a target for FM-1 and SMK-37 firmware alike. Any Cardputer can
         // store any package on its SD card.
-        let has_targets = !units.is_empty() || !slots.is_empty() || networked;
+        let has_targets = !units.is_empty() || !panes.is_empty() || networked;
         let app = cx.entity().clone();
         Button::new(format!("lib-flash-{name}"))
             .label("Flash To…")
@@ -90,16 +101,25 @@ impl GridApp {
                         },
                     ));
                 }
-                for slot in &slots {
+                for (slot, reason) in &panes {
                     let app = app.clone();
-                    let slot = *slot;
+                    let (slot, reason) = (*slot, *reason);
                     let pick = pick.clone();
-                    menu = menu.item(PopupMenuItem::new(format!("Pane {}", slot + 1)).on_click(
-                        move |_, window, cx| {
-                            let pick = pick.clone();
-                            app.update(cx, |this, cx| this.flash_to_slot(slot, pick, window, cx));
-                        },
-                    ));
+                    let label = if reason.is_empty() {
+                        format!("Pane {}", slot + 1)
+                    } else {
+                        format!("Pane {} — {reason}", slot + 1)
+                    };
+                    menu = menu.item(
+                        PopupMenuItem::new(label).disabled(!reason.is_empty()).on_click(
+                            move |_, window, cx| {
+                                let pick = pick.clone();
+                                app.update(cx, |this, cx| {
+                                    this.flash_to_slot(slot, pick, window, cx)
+                                });
+                            },
+                        ),
+                    );
                 }
                 for (cardputer, host) in &cardputers {
                     let app = app.clone();

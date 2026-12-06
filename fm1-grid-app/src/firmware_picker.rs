@@ -59,29 +59,34 @@ impl FirmwareDelegate {
     /// The library's available entries as pickable items. Called when a combobox is
     /// built and again whenever the library changes (`GridApp::refresh_firmware_combos`).
     pub(crate) fn from_app(app: &mut GridApp) -> Self {
-        Self::build(app, false)
+        Self::build(app, false, false)
     }
 
-    /// The pane picker: FM-1 and SMK-37 packages both, since the emulator runs either
-    /// board (the package's identity picks the panel).
+    /// The pane picker: FM-1 and SMK-37 packages both, filtered by the same device
+    /// family the Library tab shows (the package's identity picks the panel).
     pub(crate) fn from_app_all(app: &mut GridApp) -> Self {
-        Self::build(app, true)
+        Self::build(app, true, true)
     }
 
     /// The same picker, for a unit whose model is known: a download-mode SMK-37
     /// can use SMK packages.
     pub(crate) fn from_app_for(app: &mut GridApp, model: &str) -> Self {
-        Self::build(app, model.starts_with("SMK-37"))
+        Self::build(app, model.starts_with("SMK-37"), false)
     }
 
-    fn build(app: &mut GridApp, include_smk: bool) -> Self {
+    fn build(app: &mut GridApp, include_smk: bool, by_device: bool) -> Self {
+        let devices = app.device_filter;
         let mut items = Vec::new();
         for firmware in app.library.list_clone() {
             if firmware.status != Status::Available {
                 continue;
             }
-            // The Devices flash pickers stay FM-1 only (SMK packages reach a unit
-            // through the Library's Flash To menu); the pane picker takes both boards.
+            // The pane picker follows the Library tab's device family; the Devices
+            // flash pickers stay FM-1 only (SMK packages reach a unit through the
+            // Library's Flash To menu).
+            if by_device && !devices.shows(&firmware) {
+                continue;
+            }
             if !include_smk && firmware.device == FirmwareDevice::Smk37 {
                 continue;
             }

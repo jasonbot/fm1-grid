@@ -42,6 +42,7 @@ An SMK-37 pane, with its pads, sliders and knobs:
 
 - Pick a firmware for the selected pane from the sidebar.
 - The list is searchable and grouped by tag.
+- The footer picks the device family (All, FM-1, New Chip FM-1, SMK-37 Pro, SMK-37 Elite, MKE-P37) — the same setting the Library tab's **Devices** button shows, so changing it in either place changes both.
 - Hover an item to see its description. Bundled items also show the file name and SHA-256 hash.
 - The picker only works while the pane is off.
 - Add your own file with the Library tab's import form.
@@ -76,7 +77,7 @@ The `.fwsc` files are gitignored. A fresh build downloads and checks any missing
 - An `installs: N` tag counts successful installs; the row also shows the last install date. The TUI shows the count in yellow on the right.
 - **Download** gets an online firmware. **Download All** gets every offer the device filter shows.
 - **Reload** fetches all online lists again.
-- **Flash To…** sends a firmware to a live USB unit, an off pane, or a Cardputer on the network. Finished downloads and Cardputer copies show as notifications.
+- **Flash To…** sends a firmware to a live USB unit, a pane, or a Cardputer on the network. Every pane is listed; one that is on or pinned is greyed with the reason (power it off, or unpin it first). Finished downloads and Cardputer copies show as notifications.
 - The bottom form imports a `.fwsc` file with a name, version and description. The package sets the device family and SMK model.
 
 ## Devices

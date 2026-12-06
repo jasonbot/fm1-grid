@@ -75,14 +75,9 @@ impl GridApp {
                                         let on = choice == devices;
                                         menu = menu.item(
                                             PopupMenuItem::new(choice.label()).checked(on).on_click(
-                                                move |_, _, cx| {
+                                                move |_, window, cx| {
                                                     app.update(cx, |this, cx| {
-                                                        this.device_filter = choice;
-                                                        this.library
-                                                            .set_device_filter(Some(choice));
-                                                        this.shared_dirty.device_filter = true;
-                                                        this.save_session(cx);
-                                                        cx.notify();
+                                                        this.set_device_filter(choice, window, cx)
                                                     });
                                                 },
                                             ),

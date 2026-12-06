@@ -183,6 +183,26 @@ impl GridApp {
         );
         true
     }
+    /// Set the device family the Library list and the pane pickers show, save it and
+    /// rebuild the pickers' lists. The Library tab's Devices button and the pane
+    /// picker's footer both drive this one setting.
+    pub(crate) fn set_device_filter(
+        &mut self,
+        choice: DeviceFilter,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.device_filter == choice {
+            return;
+        }
+        self.device_filter = choice;
+        self.library.set_device_filter(Some(choice));
+        self.shared_dirty.device_filter = true;
+        self.refresh_firmware_combos(window, cx);
+        self.save_session(cx);
+        cx.notify();
+    }
+
     /// Rebuild every slot's firmware combobox from the library and re-select the
     /// slot's current firmware (a download, import or removal changed the list).
     pub(crate) fn refresh_firmware_combos(&mut self, window: &mut Window, cx: &mut Context<Self>) {

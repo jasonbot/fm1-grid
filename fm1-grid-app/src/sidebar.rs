@@ -5,7 +5,7 @@
 //! Theme colours throughout; the only computed colour in the window is the grid
 //! background behind it.
 
-use crate::app::{GridApp, Source};
+use crate::app::{DeviceFilter, GridApp, Source};
 use crate::lcd;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::{ElementExt, h_flex, v_flex};
@@ -153,6 +153,32 @@ impl GridApp {
                     .text_size(px(10.0))
                     .text_color(cx.theme().muted_foreground)
                     .child("No firmware matches")
+            })
+            // The device family, the same setting the Library tab's Devices button
+            // shows: a pane runs FM-1 and SMK-37 firmware alike, so the picker lets
+            // either be chosen.
+            .footer({
+                let app = cx.entity().clone();
+                move |_, cx| {
+                    let devices = app.read(cx).device_filter;
+                    h_flex()
+                        .flex_wrap()
+                        .gap_1()
+                        .children(DeviceFilter::ALL.into_iter().map(|choice| {
+                            let app = app.clone();
+                            let selected = choice == devices;
+                            Button::new(("pane-devices", choice.index()))
+                                .label(choice.label())
+                                .small()
+                                .when(selected, |button| button.primary())
+                                .when(!selected, |button| button.ghost())
+                                .on_click(move |_, window, cx| {
+                                    app.update(cx, |this, cx| {
+                                        this.set_device_filter(choice, window, cx)
+                                    });
+                                })
+                        }))
+                }
             })
             .render_trigger(move |_, _, _| {
                 h_flex()

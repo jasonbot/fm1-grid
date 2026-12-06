@@ -493,3 +493,39 @@ fn the_library_lists_smk37_firmware(cx: &mut TestAppContext) {
         });
     });
 }
+
+/// The pane picker follows the same device family the Library tab shows, and can be
+/// switched to the other family.
+#[gpui_kit::test]
+fn the_pane_picker_follows_the_device_filter(cx: &mut TestAppContext) {
+    use gpui_kit::component::searchable_list::{SearchableListDelegate as _, SearchableListItem as _};
+    use gpui_kit::component::IndexPath;
+
+    fn picker_titles(app: &mut crate::app::GridApp, cx: &gpui_kit::App) -> Vec<String> {
+        let delegate = crate::firmware_picker::FirmwareDelegate::from_app_all(app);
+        (0..delegate.sections_count(cx))
+            .flat_map(|section| {
+                let delegate = &delegate;
+                (0..delegate.items_count(section)).filter_map(move |i| {
+                    delegate.item(IndexPath::new(i)).map(|item| item.title().to_string())
+                })
+            })
+            .collect()
+    }
+
+    let _guard = ui_lock();
+    let (_window, app) = open_app(cx);
+    cx.update(|cx| {
+        app.update(cx, |app, cx| {
+            // FM-1 is the default: the FM-1 rows are offered, the SMK-37 ones are not.
+            let fm1 = picker_titles(app, cx);
+            assert!(fm1.iter().any(|t| t.starts_with("SLOOP")), "{fm1:?}");
+            assert!(!fm1.iter().any(|t| t.starts_with("Snoop37")), "SMK hidden: {fm1:?}");
+
+            app.device_filter = crate::app::DeviceFilter::Smk37Pro;
+            let smk = picker_titles(app, cx);
+            assert!(smk.iter().any(|t| t.starts_with("Snoop37")), "{smk:?}");
+            assert!(!smk.iter().any(|t| t.starts_with("SLOOP")), "{smk:?}");
+        });
+    });
+}

@@ -33,6 +33,7 @@ cargo run --release -p fm1-grid
 - The panel follows the pane's firmware: an FM-1 package shows the FM-1 keys and knobs; an SMK-37 package shows the SMK-37's 37 keys, pads, sliders, wheels, knobs and buttons. Drag a slider or wheel, click the pads and keys, and turn the knobs with −/+ or the wheel.
 - The panel lights follow the firmware and your keyboard. The SMK-37's pads show the colors its firmware sends.
 - The sidebar's top bar shows a small pill with the device the pane emulates (FM-1, SMK-37 Pro, SMK-37 Elite or MKE-P37).
+- On an SMK-37 pane the computer keyboard plays its keybed (the same C4–F5 notes) and its buttons: `Z`/`X` are OCTAVE−/+, `1`–`0` the ten middle buttons (ARP, NOTE REPEAT, SCALE, CHORD, GLOBE, BT, PATCH, PARA, FX, SEQ), Space is SEQ PLAY, `R` is SEQ REC, and Shift+`1`–`4` are KNOB BANK, FADER BANK, `<` and `>`. Its eight knobs turn on, in order K1–K8, `-`/`=`, `/`/`\`, ←/→, ↓/↑, Home/End, PageUp/PageDown, `[`/`]` and `,`/`.`.
 
 An SMK-37 pane, with its pads, sliders and knobs:
 

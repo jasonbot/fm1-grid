@@ -51,6 +51,7 @@ impl GridApp {
         self.kb_down = [false; 41];
         self.smk_sent = [false; 64];
         self.smk_panel_down = [false; 64];
+        self.smk_kb_down = [false; 64];
         self.smk_pad_down = [false; 16];
         self.smk_drag = None;
     }

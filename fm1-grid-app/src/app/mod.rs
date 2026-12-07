@@ -400,6 +400,8 @@ pub struct GridApp {
     smk_sent: [bool; 64],
     /// SMK-37 keys/buttons held with the mouse on the panel.
     smk_panel_down: [bool; 64],
+    /// SMK-37 keys/buttons held on the computer keyboard.
+    smk_kb_down: [bool; 64],
     /// SMK-37 pads currently held with the mouse.
     smk_pad_down: [bool; 16],
     /// The SMK-37's analog inputs per slot: 16 pads, 4 faders, then pitch and mod.

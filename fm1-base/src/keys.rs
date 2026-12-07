@@ -152,3 +152,113 @@ pub fn panel_key_hint(id: u8) -> &'static str {
         _ => "",
     }
 }
+
+/// The SMK-37's buttons on the computer keyboard: (key, Shift held, button index,
+/// hint). The FM-1's button keys carry over — OCTAVE−/+ on Z/X, the ten middle
+/// buttons on 1..0, SEQ PLAY on Space, SEQ REC on R — and the four buttons the FM-1
+/// lacks take Shift+1..4. The button index is the panel's (`smk::BTN0 + index`).
+pub const SMK_BUTTONS: [(&str, bool, usize, &str); 18] = [
+    ("z", false, 4, "Z"),
+    ("x", false, 5, "X"),
+    ("1", false, 6, "1"),
+    ("2", false, 7, "2"),
+    ("3", false, 8, "3"),
+    ("4", false, 9, "4"),
+    ("5", false, 10, "5"),
+    ("6", false, 11, "6"),
+    ("7", false, 12, "7"),
+    ("8", false, 13, "8"),
+    ("9", false, 14, "9"),
+    ("0", false, 15, "0"),
+    ("space", false, 16, "SPACE"),
+    ("r", false, 17, "R"),
+    ("1", true, 0, "⇧1"),
+    ("2", true, 1, "⇧2"),
+    ("3", true, 2, "⇧3"),
+    ("4", true, 3, "⇧4"),
+];
+
+/// The SMK-37 button a key plays, by the key's name and whether Shift was held.
+pub fn smk_button(key: &str, shift: bool) -> Option<usize> {
+    SMK_BUTTONS
+        .iter()
+        .find(|(name, need_shift, _, _)| *name == key && *need_shift == shift)
+        .map(|(_, _, index, _)| *index)
+}
+
+/// The computer key an SMK-37 button shows, for the panel's hint.
+pub fn smk_button_hint(index: usize) -> &'static str {
+    SMK_BUTTONS
+        .iter()
+        .find(|(_, _, i, _)| *i == index)
+        .map(|(_, _, _, hint)| *hint)
+        .unwrap_or("")
+}
+
+/// The SMK-37's eight encoders: (counter-clockwise key, clockwise key, encoder).
+/// The keys are the ones the note layout leaves free on the Emulator tab.
+pub const SMK_KNOBS: [(&str, &str, u8); 8] = [
+    ("-", "=", 0),
+    ("/", "\\", 1),
+    ("left", "right", 2),
+    ("down", "up", 3),
+    ("home", "end", 4),
+    ("pageup", "pagedown", 5),
+    ("[", "]", 6),
+    (",", ".", 7),
+];
+
+/// The SMK-37 encoder a key turns, and which way (clicks).
+pub fn smk_knob(key: &str) -> Option<(u8, i32)> {
+    SMK_KNOBS.iter().find_map(|(ccw, cw, enc)| {
+        if key == *ccw {
+            Some((*enc, -1))
+        } else if key == *cw {
+            Some((*enc, 1))
+        } else {
+            None
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The SMK-37's button keys: the FM-1's carry over, the four extras take
+    /// Shift+1..4, every button has a hint, and no key is claimed twice.
+    #[test]
+    fn smk_button_keys_cover_every_button() {
+        assert_eq!(smk_button("z", false), Some(4), "OCTAVE−");
+        assert_eq!(smk_button("x", false), Some(5), "OCTAVE+");
+        assert_eq!(smk_button("1", false), Some(6), "ARP");
+        assert_eq!(smk_button("0", false), Some(15), "SEQ");
+        assert_eq!(smk_button("space", false), Some(16), "SEQ PLAY");
+        assert_eq!(smk_button("r", false), Some(17), "SEQ REC");
+        assert_eq!(smk_button("1", true), Some(0), "KNOB BANK");
+        assert_eq!(smk_button("4", true), Some(3), ">");
+        assert_eq!(smk_button("z", true), None, "Shift does not double a plain key");
+        for index in 0..18 {
+            assert!(!smk_button_hint(index).is_empty(), "button {index} has no hint");
+        }
+        let mut keys: Vec<(&str, bool)> =
+            SMK_BUTTONS.iter().map(|(key, shift, _, _)| (*key, *shift)).collect();
+        let all = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), all, "a key is mapped to two buttons");
+    }
+
+    /// The eight knobs turn on distinct key pairs, and a note key is not a knob.
+    #[test]
+    fn smk_knob_keys_cover_every_encoder() {
+        for enc in 0..8u8 {
+            let (ccw, cw, _) = SMK_KNOBS.iter().find(|(_, _, e)| *e == enc).expect("encoder");
+            assert_eq!(smk_knob(ccw), Some((enc, -1)));
+            assert_eq!(smk_knob(cw), Some((enc, 1)));
+        }
+        assert_eq!(smk_knob("left"), Some((2, -1)));
+        assert_eq!(smk_knob("pagedown"), Some((5, 1)));
+        assert_eq!(smk_knob("q"), None, "a note key is not a knob");
+    }
+}

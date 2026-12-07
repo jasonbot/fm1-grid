@@ -27,6 +27,10 @@ const SMK_WHEEL_W: f32 = 40.0;
 const SMK_WHEEL_H: f32 = 110.0;
 const SMK_WHEEL_HANDLE: f32 = 26.0;
 const SMK_BUTTON_H: f32 = 22.0;
+/// The SMK-37's buttons are narrower than the FM-1's, so they keep tighter padding
+/// and gap to leave room for the key hint beside the label.
+const SMK_BUTTON_PAD_X: f32 = 4.0;
+const SMK_BUTTON_GAP: f32 = 4.0;
 const SMK_BUTTON_LEFT_TOP: f32 = 150.0;
 const SMK_BUTTON_RIGHT_TOP: f32 = 172.0;
 /// The wheel readings at their ends (fm1-to-smk37 docs/01 6.5): pitch 640 top to
@@ -136,6 +140,7 @@ impl GridApp {
             )
         });
         let colors = panel_colors(cx.theme(), visualia);
+        let mono = cx.theme().mono_font_family.clone();
         let app = cx.entity().clone();
 
         let mut panel = div()
@@ -221,7 +226,7 @@ impl GridApp {
         for i in 0..6usize {
             let x = g.left + (i % 2) as f32 * (left_btn_w + 4.0);
             let y = SMK_BUTTON_LEFT_TOP + (i / 2) as f32 * (SMK_BUTTON_H + 4.0);
-            panel = panel.child(self.smk_button(cx, i, x, y, left_btn_w, &colors));
+            panel = panel.child(self.smk_button(cx, i, x, y, left_btn_w, &mono, &colors));
         }
 
         // Right buttons: ARP..BT over PATCH..SEQ REC, under the pads (the right
@@ -230,7 +235,7 @@ impl GridApp {
         for i in 0..12usize {
             let x = g.col_b_x + (i % 6) as f32 * (right_btn_w + 4.0);
             let y = SMK_BUTTON_RIGHT_TOP + (i / 6) as f32 * (SMK_BUTTON_H + 4.0);
-            panel = panel.child(self.smk_button(cx, 6 + i, x, y, right_btn_w, &colors));
+            panel = panel.child(self.smk_button(cx, 6 + i, x, y, right_btn_w, &mono, &colors));
         }
 
         // The 37-key keybed, C3..C6.
@@ -495,7 +500,8 @@ impl GridApp {
             )
     }
 
-    /// An SMK-37 button: its printed name, its LED (lit by the firmware or a press).
+    /// An SMK-37 button: its printed name, its computer-key hint, its LED (lit by the
+    /// firmware or a press).
     fn smk_button(
         &self,
         cx: &mut Context<Self>,
@@ -503,10 +509,12 @@ impl GridApp {
         x: f32,
         y: f32,
         width: f32,
+        mono: &SharedString,
         colors: &PanelColors,
     ) -> impl IntoElement {
         let id = BTN0 + index as u8;
         let label = BUTTONS[index].1;
+        let hint = fm1_performer::keys::smk_button_hint(index);
         let lit = self.smk_leds[index] > LED_LIT_THRESHOLD || self.smk_down(id);
         let fill = if lit {
             mix_hsla(colors.button, colors.amber, BUTTON_TINT_MIX)
@@ -514,6 +522,8 @@ impl GridApp {
             colors.button
         };
         let ink = if lit { colors.lit_label } else { colors.silk };
+        let hint_color = if lit { colors.lit_hint } else { colors.silk_dim };
+        let mono = mono.clone();
         div()
             .absolute()
             .left(px(x))
@@ -530,8 +540,8 @@ impl GridApp {
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(BUTTON_GAP))
-            .px(px(BUTTON_PAD_X))
+            .gap(px(SMK_BUTTON_GAP))
+            .px(px(SMK_BUTTON_PAD_X))
             .cursor_pointer()
             .on_mouse_down(
                 MouseButton::Left,
@@ -557,6 +567,14 @@ impl GridApp {
                     .text_size(px(BUTTON_LABEL_SIZE))
                     .text_color(ink)
                     .child(label.to_string()),
+            )
+            .child(
+                div()
+                    .ml_auto()
+                    .text_size(px(BUTTON_HINT_SIZE))
+                    .font_family(mono)
+                    .text_color(hint_color)
+                    .child(hint.to_string()),
             )
     }
 

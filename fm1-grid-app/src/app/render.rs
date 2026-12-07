@@ -116,6 +116,7 @@ impl GridApp {
                         this.kb_down = [false; 41];
                         this.panel_down = [false; 41];
                         this.smk_panel_down = [false; 64];
+                        this.smk_kb_down = [false; 64];
                         this.smk_drag = None;
                         this.smk_release_pads();
                         this.sync_held();

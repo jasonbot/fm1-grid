@@ -47,6 +47,9 @@ impl GridApp {
             self.release_held_keys();
         }
         let mut want = self.smk_panel_down;
+        for (id, &down) in self.smk_kb_down.iter().enumerate() {
+            want[id] |= down;
+        }
         for (id, down) in self.midi_keys.held().into_iter().enumerate() {
             if down {
                 if let Some(smk) = smk_key_of(id) {
@@ -219,6 +222,10 @@ impl GridApp {
             // Everything below plays the panel's pane; with the panel hidden the
             // keys stay inert.
             _ if self.active_tab != 0 => return,
+            // The SMK-37 panel has its own keys.
+            _ if self.slots[self.active].board == fm1_soc::Board::Smk37 => {
+                self.smk_key_down(stroke)
+            }
             "left" => self.turn_encoder(6, -1),
             "right" => self.turn_encoder(6, 1),
             "down" => self.turn_encoder(1, 1),
@@ -240,6 +247,26 @@ impl GridApp {
         }
         cx.notify();
     }
+    /// The SMK-37's keys: its buttons (the FM-1's button keys carried over, plus
+    /// Shift+1..4), its eight knobs on the keys the note layout leaves free, and the
+    /// shared piano layout for its keybed (translated in `sync_held_smk`).
+    fn smk_key_down(&mut self, stroke: &Keystroke) {
+        let key = stroke.key.to_ascii_lowercase();
+        let shift = stroke.modifiers.shift;
+        if let Some(index) = fm1_performer::keys::smk_button(&key, shift) {
+            self.smk_kb_down[fm1_soc::smk::BTN0 as usize + index] = true;
+            self.sync_held();
+            return;
+        }
+        if let Some((enc, clicks)) = fm1_performer::keys::smk_knob(&key) {
+            self.turn_encoder(enc, clicks);
+            return;
+        }
+        if let Some((_, id)) = PIANO.iter().find(|(name, _)| *name == key) {
+            self.kb_down[*id as usize] = true;
+            self.sync_held();
+        }
+    }
     /// Key releases only matter where presses are played (the Emulator tab); with the
     /// panel hidden `kb_down` is already empty, so this is a cheap early-out.
     pub(super) fn key_up(
@@ -252,6 +279,31 @@ impl GridApp {
             return;
         }
         let key = event.keystroke.key.to_ascii_lowercase();
+        if self.slots[self.active].board == fm1_soc::Board::Smk37 {
+            // A button's key depends on Shift, which may be released first: lift both
+            // mappings the key could have made.
+            let mut lifted = false;
+            for shift in [false, true] {
+                if let Some(index) = fm1_performer::keys::smk_button(&key, shift) {
+                    let id = fm1_soc::smk::BTN0 as usize + index;
+                    if self.smk_kb_down[id] {
+                        self.smk_kb_down[id] = false;
+                        lifted = true;
+                    }
+                }
+            }
+            if let Some((_, id)) = PIANO.iter().find(|(name, _)| *name == key) {
+                if self.kb_down[*id as usize] {
+                    self.kb_down[*id as usize] = false;
+                    lifted = true;
+                }
+            }
+            if lifted {
+                self.sync_held();
+                cx.notify();
+            }
+            return;
+        }
         if let Some((_, id)) = PIANO
             .iter()
             .chain(BUTTONS.iter())

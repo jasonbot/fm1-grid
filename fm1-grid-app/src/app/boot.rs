@@ -286,6 +286,7 @@ impl GridApp {
             wheel_acc: (u32::MAX, 0.0),
             smk_sent: [false; 64],
             smk_panel_down: [false; 64],
+            smk_kb_down: [false; 64],
             smk_pad_down: [false; 16],
             smk_analog: std::array::from_fn(|_| smk_analog_default()),
             smk_leds: [0.0; 19],

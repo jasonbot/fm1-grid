@@ -49,6 +49,7 @@ RUN dpkg --add-architecture arm64 \
     && apt-get install -y --no-install-recommends \
         build-essential ca-certificates curl crossbuild-essential-arm64 git pkgconf \
         libasound2-dev:arm64 libfontconfig1-dev:arm64 libfreetype-dev:arm64 \
+        libudev-dev:arm64 \
         libwayland-dev:arm64 libx11-dev:arm64 libxkbcommon-dev:arm64 \
         libxkbcommon-x11-dev:arm64 \
     && rm -rf /var/lib/apt/lists/*

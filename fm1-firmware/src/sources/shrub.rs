@@ -28,6 +28,28 @@ pub(crate) const SMK_PACKAGES: [(&str, &str); 2] = [
 #[derive(Deserialize)]
 struct Build {
     firmware: String,
+    /// The SMK-37 packages' own versions. The site added them after the shared
+    /// record, so a build.json without them falls back to `firmware`.
+    #[serde(default, rename = "smkFirmware")]
+    smk_firmware: SmkVersions,
+}
+
+#[derive(Default, Deserialize)]
+struct SmkVersions {
+    elite: Option<String>,
+    pro: Option<String>,
+}
+
+impl SmkVersions {
+    /// The version for one SMK-37 model, or the shared one when the site lists none.
+    fn for_model<'a>(&'a self, model: &str, shared: &'a str) -> &'a str {
+        match model {
+            "SMK-37 Elite" => self.elite.as_deref(),
+            "SMK-37 Pro" => self.pro.as_deref(),
+            _ => None,
+        }
+        .unwrap_or(shared)
+    }
 }
 
 pub(crate) fn fetch_listing(site_url: &str, build_url: &str) -> Result<Vec<Firmware>, String> {
@@ -46,8 +68,8 @@ fn parse_listing(page: &str, build: &str) -> Result<Vec<Firmware>, String> {
     .map(text_of)
     .filter(|text| !text.is_empty())
     .unwrap_or_else(|| "A stripped-down Serum for the M-VAVE FM-1.".to_string());
-    // The site publishes one build record, for the shared firmware; the SMK-37
-    // packages come from the same release, so every row carries that version.
+    // The shared record's version is the FM-1 package's; each SMK-37 package
+    // carries its own when the build record names one.
     let version = build.firmware;
     let mut rows = Vec::with_capacity(1 + SMK_PACKAGES.len());
     rows.push(Firmware {
@@ -70,7 +92,7 @@ fn parse_listing(page: &str, build: &str) -> Result<Vec<Firmware>, String> {
         rows.push(Firmware {
             name: named_for_variant("SHRUB".to_string(), Some(model)),
             byline: "Xfer Records".to_string(),
-            version: version.clone(),
+            version: build.smk_firmware.for_model(model, &version).to_string(),
             description: format!(
                 "SHRUB is a stripped-down Serum for the M-VAVE {model}: a wavetable synth firmware and an editor in your browser."
             ),
@@ -156,5 +178,16 @@ mod tests {
         assert!(DeviceFilter::Fm1.shows(fm1) && !DeviceFilter::Fm1.shows(elite));
         assert!(DeviceFilter::Smk37Elite.shows(elite) && !DeviceFilter::Smk37Elite.shows(pro));
         assert!(DeviceFilter::Smk37Pro.shows(pro) && !DeviceFilter::Smk37Pro.shows(elite));
+    }
+
+    #[test]
+    fn smk_rows_take_their_own_versions() {
+        let page = r#"<meta name="description" content="SHRUB is a stripped-down Serum for the M-VAVE FM-1." />"#;
+        // The current build.json: the shared record plus one version per SMK-37 model.
+        let build = r#"{"date":"2026-12-16","commit":"c07ea21","dirty":false,"firmware":"2.43","smkFirmware":{"elite":"2.44","pro":"2.45"}}"#;
+        let listing = parse_listing(page, build).unwrap();
+        assert_eq!(listing[0].version, "2.43", "the FM-1 package keeps the shared version");
+        assert_eq!(listing[1].version, "2.44", "the Elite package's own version");
+        assert_eq!(listing[2].version, "2.45", "the Pro package's own version");
     }
 }

@@ -1,21 +1,21 @@
 {
-  "source": "https://github.com/jvitkauskas/m-bootloader/releases/tag/v3.0",
-  "version": "m-bootloader 3.0-cd3eecf",
+  "source": "https://github.com/jvitkauskas/m-bootloader/releases/tag/v3.1",
+  "version": "m-bootloader 3.1-f71b87f",
   "files": [
     {
       "file": "bootloader-fm1.boot",
-      "sha256": "ea52dcec2658904c26fb3c9204dfa9437f094fbce341e0184af583954151e02d",
-      "url": "https://github.com/jvitkauskas/m-bootloader/releases/download/v3.0/fm1-uboot.boot"
+      "sha256": "9e6dd8b83c0f258e1533bea9a39bf1226a6ff4315bb4b4c730df89f6e3a33393",
+      "url": "https://github.com/jvitkauskas/m-bootloader/releases/download/v3.1/fm1-uboot.boot"
     },
     {
       "file": "bootloader-smk37.boot",
-      "sha256": "29e4df85df53bb8dc9b9e85e245cd1cda7a83e87604ec7de3d3c4ae4d8ed44d8",
-      "url": "https://github.com/jvitkauskas/m-bootloader/releases/download/v3.0/smk37-uboot.boot"
+      "sha256": "01ff8ec6694b6bff565d228bc69b6e4c215e4838e49c757d8f9ed04f17637bb7",
+      "url": "https://github.com/jvitkauskas/m-bootloader/releases/download/v3.1/smk37-uboot.boot"
     },
     {
       "file": "mflr-loader-a.bin",
-      "sha256": "1e4cd53ad199e0112f1423d5520decef748cfcc12887902d90da7dd4c0b38a5c",
-      "url": "https://github.com/jvitkauskas/m-bootloader/releases/download/v3.0/mflr-loader-a.bin"
+      "sha256": "38736890c513fd7dc53cc99b274b700af07a571c996174c1188c1e670e9c87ef",
+      "url": "https://github.com/jvitkauskas/m-bootloader/releases/download/v3.1/mflr-loader-a.bin"
     }
   ]
 }

@@ -215,7 +215,7 @@ card's `GET /catalog` SHA-256 check first) to a connected Cardputer.
 - Needs Rust 1.100 or newer.
 - Linux also needs ALSA headers and the usual X11/Wayland dev packages for gpui.
 - macOS needs the Xcode command-line tools. Download-mode recovery needs sudo.
-- The recovery build downloads m-bootloader v3.0 and its loader from the upstream release, verifies their SHA-256, and keeps them gitignored.
+- The recovery build downloads m-bootloader v3.1 and its loader from the upstream release, verifies their SHA-256, and keeps them gitignored.
 - The Cardputer build downloads the newest fm1-card full-flash image from its GitHub release, verifies it against the release's `SHA256SUMS`, and keeps it gitignored. Delete `fm1-cardputer/data/` to refresh it.
 - Windows needs the MSVC build tools. Download-mode recovery needs administrator access.
 - Windows MSIX builds: set `FM1_GRID_MSIX_URL` at build time to enable the hosted vanilla-MSIX updater. The URL may point at a `.msix` or an `.msixbundle` (x64 and arm64 packages under one identity). Store installs update through the Store and need no variable.

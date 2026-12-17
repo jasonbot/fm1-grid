@@ -10,6 +10,8 @@ use gpui_kit::assets::{icon_assets, Assets as ComponentAssets};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 use std::borrow::Cow;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 // Lucide icons beyond gpui-kit's default set: the sidebar's pin and power toggles,
 // the tab and pill-tab icons (Keyboard is the Cardputers tab), the rescue toggle's
@@ -64,7 +66,11 @@ fn main() {
         #[cfg(not(target_os = "macos"))]
         cx.on_action(|_: &Quit, cx| cx.quit());
         let bounds = Bounds::centered(None, size(px(1152.0), px(740.0)), cx);
-        let (window_handle, app) = open_window(
+        // The window opens asynchronously, so the build closure hands the app entity
+        // back through this slot; the quit hook reads it when the app goes away.
+        let app: Rc<RefCell<Option<Entity<GridApp>>>> = Rc::new(RefCell::new(None));
+        let built = app.clone();
+        open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 // Grid at 0.5x plus the sidebar's floor across; title bar, tabs,
@@ -82,15 +88,14 @@ fn main() {
             move |window, cx| {
                 #[cfg(target_os = "macos")]
                 window_jiggle::play(window, window_jiggle::Direction::In);
-                cx.new(|cx| GridApp::new(window, cx))
+                let app = cx.new(|cx| GridApp::new(window, cx));
+                *built.borrow_mut() = Some(app.clone());
+                #[cfg(target_os = "macos")]
+                window_jiggle::install(cx, window.window_handle());
+                app
             },
         )
-        .expect("failed to open window");
-
-        #[cfg(not(target_os = "macos"))]
-        let _ = window_handle; // only the macOS jiggle needs the handle
-        #[cfg(target_os = "macos")]
-        window_jiggle::install(cx, window_handle.into());
+        .detach_and_log_err(cx);
 
         // Quit when the last window closes; gpui-kit leaves close policy to the app.
         cx.on_window_closed(|cx, _| {
@@ -104,10 +109,12 @@ fn main() {
         // pinned slot still running snapshots its device storage too), and the
         // session record keeps the layout, selection and tempo.
         cx.on_app_quit(move |cx| {
-            app.update(cx, |app, cx| {
-                app.save_slots();
-                app.save_session(cx);
-            });
+            if let Some(app) = app.borrow().as_ref() {
+                app.update(cx, |app, cx| {
+                    app.save_slots();
+                    app.save_session(cx);
+                });
+            }
             async {}
         })
         .detach();

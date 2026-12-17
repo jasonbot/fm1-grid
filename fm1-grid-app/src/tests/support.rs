@@ -5,10 +5,10 @@ pub(super) use crate::app::GridApp;
 pub(super) use gpui_kit::base::Root;
 pub(super) use gpui_kit::test::{TestEventExt, TestWindowExt};
 pub(super) use gpui_kit::{
-    open_window, point, px, size, App, AppContext, Bounds, Entity, Focusable, InputEvent,
-    KeyDownEvent, KeyUpEvent, Keystroke, Point, ScrollDelta, TestAppContext, Window, WindowBounds,
-    WindowHandle, WindowOptions,
+    point, px, size, App, AppContext, Entity, Focusable, InputEvent, KeyDownEvent, KeyUpEvent,
+    Keystroke, ScrollDelta, TestAppContext, Window, WindowHandle,
 };
+pub(super) use std::cell::RefCell;
 pub(super) use std::time::Duration;
 
 /// The UI tests run one at a time: they share a single throwaway store, and a
@@ -57,22 +57,18 @@ pub(super) fn open_app_at(cx: &mut TestAppContext, w: f32, h: f32) -> (WindowHan
         );
     }
     cx.update(gpui_kit::init);
-    cx.update(|cx| {
-        let bounds = Bounds {
-            origin: Point::default(),
-            size: size(px(w), px(h)),
-        };
-        let (window, content) = open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            cx,
-            |window, cx| cx.new(|cx| GridApp::new(window, cx)),
-        )
-        .expect("open test window");
-        (window.downcast::<Root>().expect("Base Root"), content)
-    })
+    // The kit's `open_window` is asynchronous; the test context opens the same
+    // Base Root window synchronously and hands the app entity back through a slot.
+    let content: RefCell<Option<Entity<GridApp>>> = RefCell::new(None);
+    let window = {
+        let built = &content;
+        cx.open_window(size(px(w), px(h)), |window, cx| {
+            let app = cx.new(|cx| GridApp::new(window, cx));
+            *built.borrow_mut() = Some(app.clone());
+            Root::new(app, window, cx)
+        })
+    };
+    (window, content.into_inner().expect("the test window built the app"))
 }
 /// Dispatch a bare key down/up to the focused view (the rail buttons refocus the
 /// root view, so this always reaches the app's own key routing).

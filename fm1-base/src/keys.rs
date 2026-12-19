@@ -57,7 +57,7 @@ pub const BUTTONS: [(&str, u8); 14] = [
 /// The FM-1's two rows of six function buttons: (label, key id, computer key).
 pub const FUNCTION_ROW_1: [(&str, u8, &str); 6] = [
     ("FX", 2, "1"),
-    ("SCL", 3, "2"),
+    ("SEL", 3, "2"),
     ("ENV", 4, "3"),
     ("LFO", 5, "4"),
     ("EDIT", 6, "5"),

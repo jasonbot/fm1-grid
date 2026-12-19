@@ -135,14 +135,25 @@ mod tests {
 
     #[test]
     fn editor_page_parses() {
-        // The page's real markup shape: one <article> per entry.
+        // The page's real markup shape (2026-12-19): one <article> per entry, the
+        // title inside a row div + self-link, the links in a div whose anchors wrap
+        // an icon and a <span> label.
         let html = r##"
-        <article class="firmware-entry synthwave-panel" id="karaoke"
-                 aria-labelledby="firmware-karaoke" data-categories="grooveboxes games"
-                 data-updated="2026-10-19" data-stars="4">
+        <article
+                 class="firmware-entry synthwave-panel"
+                 id="karaoke"
+                 aria-labelledby="firmware-karaoke"
+                 data-categories="grooveboxes games"
+                 data-updated="2026-10-19"
+                 data-stars="4"
+               >
           <div class="firmware-body">
             <p class="synthwave-kicker">seajaysec</p>
-            <h2 class="firmware-title" id="firmware-karaoke">Karaoke &amp; Robots</h2>
+            <div class="firmware-title-row">
+              <h2 class="firmware-title" id="firmware-karaoke">
+                <a class="firmware-title-link" href="#karaoke">Karaoke &amp; Robots</a>
+              </h2>
+            </div>
             <p class="firmware-status">
               <span>Beta · Latest 0.10.0</span
               ><span class="firmware-updated"
@@ -154,66 +165,61 @@ mod tests {
               bring.
             </p>
             <p class="firmware-blurb">A <a href="#official-open">linked</a> second paragraph.</p>
-            <ul class="firmware-links">
-              <li>
-                <a
-                  class="firmware-anchor"
-                  href="#karaoke"
-                  >#</a
-                >
-              </li>
-              <li>
-                <a
-                  class="hero-action firmware-link"
-                  href="https://karaoke.example.com"
-                  rel="noopener"
-                  target="_blank"
-                  >Install ↗</a
-                >
-              </li>
-              <li>
-                <a
-                  class="hero-action firmware-link"
-                  href="https://github.com/seajaysec/karaoke"
-                  rel="noopener"
-                  target="_blank"
-                  >Source ↗</a
-                >
-              </li>
-            </ul>
+            <div class="firmware-links">
+              <a
+                class="hero-action firmware-link firmware-link-main"
+                href="https://karaoke.example.com"
+                rel="noopener"
+                target="_blank"
+                ><svg aria-hidden="true" class="firmware-icon" height="14" width="14">
+                  <use href="#icon-download" /></svg
+                ><span>Install ↗</span></a
+              >
+              <a
+                class="hero-action firmware-link"
+                href="https://github.com/seajaysec/karaoke"
+                rel="noopener"
+                target="_blank"
+                ><svg aria-hidden="true" class="firmware-icon" height="14" width="14">
+                  <use href="#icon-github" /></svg
+                ><span>Source ↗</span></a
+              >
+            </div>
           </div>
         </article>
         <article class="firmware-entry" id="doom" data-categories="games" data-updated="2026-10-22">
           <div class="firmware-body">
             <p class="synthwave-kicker">id</p>
-            <h2 class="firmware-title" id="firmware-doom">Doom FM-1 / SMK</h2>
+            <div class="firmware-title-row">
+              <h2 class="firmware-title" id="firmware-doom">
+                <a class="firmware-title-link" href="#doom">Doom FM-1 / SMK</a>
+              </h2>
+            </div>
             <p class="firmware-status"><span>No numbered releases</span></p>
             <p class="firmware-blurb">It runs.</p>
-            <ul class="firmware-links">
-              <li>
-                <a
-                  href="https://doom.example.com/play"
-                  >Try it in a browser ↗</a
-                >
-              </li>
-              <li>
-                <a
-                  href="https://files.example.com/doom.zip?raw=1"
-                  >Download ↗</a
-                >
-              </li>
-              <li>
-                <a
-                  href="https://doom.example.com/home"
-                  >Website ↗</a
-                >
-              </li>
-            </ul>
+            <div class="firmware-links">
+              <a
+                href="https://doom.example.com/play"
+                ><span>Try it in a browser ↗</span></a
+              >
+              <a
+                href="https://files.example.com/doom.zip?raw=1"
+                ><span>Download ↗</span></a
+              >
+              <a
+                href="https://doom.example.com/home"
+                ><span>Website ↗</span></a
+              >
+            </div>
           </div>
         </article>
         <article class="firmware-entry" id="linkless" data-categories="tools">
           <div class="firmware-body">
-            <h2 class="firmware-title" id="firmware-linkless">No Links</h2>
+            <div class="firmware-title-row">
+              <h2 class="firmware-title" id="firmware-linkless">
+                <a class="firmware-title-link" href="#linkless">No Links</a>
+              </h2>
+            </div>
             <p class="firmware-status"><span>Latest 1.0</span></p>
           </div>
         </article>
